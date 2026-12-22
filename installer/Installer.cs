@@ -18,7 +18,7 @@ static class Program {
     const string BASE_URL = "https://github.com/Sals96/discord-phoenix/releases/latest/download";
     const string VERSION_URL = BASE_URL + "/version.json";
     const string DOWNLOAD_URL = BASE_URL + "/discord-phoenix.zip";
-    const string LAUNCHER_VERSION = "5.5";
+    const string LAUNCHER_VERSION = "5.6";
 
 #if INSTANCE2
     const bool IS_SECOND = true;
@@ -295,7 +295,7 @@ static class Program {
         static extern IntPtr SendMessage(IntPtr hWnd, int msg, int wp, int lp);
 
         readonly GraphicsPath logoPath;
-        readonly Bitmap appIconBmp;
+        readonly GraphicsPath discordPath;
         readonly System.Windows.Forms.Timer animTimer;
         readonly Stopwatch clock = Stopwatch.StartNew();
 
@@ -324,22 +324,16 @@ static class Program {
             Text = SETUP_TITLE;
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(320, 116);
+            ClientSize = new Size(272, 112);
             BackColor = Color.FromArgb(16, 18, 26);
             DoubleBuffered = true;
             ShowInTaskbar = true;
             if (liveDemo) TopMost = true;
 
-            try {
-                Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-                if (Icon != null) {
-                    using (var bigIco = new Icon(Icon, new Size(64, 64))) {
-                        appIconBmp = bigIco.ToBitmap();
-                    }
-                }
-            } catch { }
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
             logoPath = BuildAsapsPath();
+            discordPath = BuildDiscordVectorPath();
 
             animTimer = new System.Windows.Forms.Timer { Interval = 16 };
             animTimer.Tick += (s, e) => Invalidate();
@@ -409,8 +403,36 @@ static class Program {
             animTimer.Stop();
             animTimer.Dispose();
             logoPath.Dispose();
-            if (appIconBmp != null) appIconBmp.Dispose();
+            discordPath.Dispose();
             base.OnFormClosed(e);
+        }
+
+        // Razor-sharp vector Discord Clyde mark (normalized to viewBox 0 0 127.14 96.36)
+        static GraphicsPath BuildDiscordVectorPath() {
+            var gp = new GraphicsPath(FillMode.Alternate);
+            // Outer silhouette (cubic Bezier curves from official Clyde SVG)
+            gp.StartFigure();
+            gp.AddBezier(107.70f, 8.07f, 99.64f, 4.37f, 90.89f, 1.65f, 81.47f, 0.00f);
+            gp.AddBezier(81.47f, 0.00f, 80.34f, 2.02f, 79.02f, 4.74f, 78.11f, 6.83f);
+            gp.AddBezier(78.11f, 6.83f, 68.42f, 5.38f, 58.78f, 5.38f, 49.00f, 6.83f);
+            gp.AddBezier(49.00f, 6.83f, 48.09f, 4.74f, 46.74f, 2.02f, 45.64f, 0.00f);
+            gp.AddBezier(45.64f, 0.00f, 36.22f, 1.65f, 27.47f, 4.38f, 19.39f, 8.09f);
+            gp.AddBezier(19.39f, 8.09f, 2.79f, 32.65f, -1.71f, 56.60f, 0.54f, 80.21f);
+            gp.AddBezier(0.54f, 80.21f, 11.27f, 88.14f, 21.66f, 92.95f, 32.71f, 96.36f);
+            gp.AddBezier(32.71f, 96.36f, 35.30f, 92.81f, 37.61f, 89.07f, 39.60f, 85.25f);
+            gp.AddBezier(39.60f, 85.25f, 35.81f, 83.82f, 32.18f, 82.09f, 28.75f, 80.07f);
+            gp.AddBezier(28.75f, 80.07f, 29.66f, 79.41f, 30.55f, 78.73f, 31.41f, 78.07f);
+            gp.AddBezier(31.41f, 78.07f, 52.32f, 87.75f, 74.82f, 87.75f, 95.73f, 78.07f);
+            gp.AddBezier(95.73f, 78.07f, 96.60f, 78.78f, 97.49f, 79.46f, 98.39f, 80.07f);
+            gp.AddBezier(98.39f, 80.07f, 94.96f, 82.10f, 91.32f, 83.83f, 87.52f, 85.26f);
+            gp.AddBezier(87.52f, 85.26f, 89.51f, 89.08f, 91.82f, 92.82f, 94.41f, 96.36f);
+            gp.AddBezier(94.41f, 96.36f, 105.47f, 92.95f, 115.87f, 88.14f, 126.60f, 80.22f);
+            gp.AddBezier(126.60f, 80.22f, 129.24f, 52.84f, 122.09f, 29.11f, 107.70f, 8.07f);
+            gp.CloseFigure();
+            // Left & right eyes (cut out cleanly via FillMode.Alternate)
+            gp.AddEllipse(31.0f, 40.26f, 22.89f, 25.43f);
+            gp.AddEllipse(73.25f, 40.26f, 22.87f, 25.43f);
+            return gp;
         }
 
         static GraphicsPath BuildAsapsPath() {
@@ -504,26 +526,39 @@ static class Program {
                 g.DrawString("ASAPs Installed", fBrand, bBrand, new RectangleF(38f, 9f, 180f, 16f), sfLeft);
             }
 
-            // 3. Left side: App logo (52x52, vertically centered in content zone y=28..108)
+            // 3. Left side: Razor-sharp vector Discord logo (48x48 badge, centered in content zone)
             float floatY = (float)(Math.Sin(t * 2.2) * 1.0);
-            if (appIconBmp != null) {
-                g.DrawImage(appIconBmp, new RectangleF(18f, 42f + floatY, 52f, 52f));
+            float badgeX = 16f, badgeY = 39f + floatY, badgeS = 48f;
+            using (var circleBrush = new LinearGradientBrush(
+                new RectangleF(badgeX, badgeY, badgeS, badgeS),
+                Color.FromArgb(45, 48, 60), Color.FromArgb(30, 32, 42), 135f)) {
+                g.FillEllipse(circleBrush, badgeX, badgeY, badgeS, badgeS);
             }
+            var dState = g.Save();
+            float cScale = 0.245f; // ~31.1 x 23.6 px inside 48x48 circle
+            float cX = badgeX + (badgeS - 127.14f * cScale) / 2f;
+            float cY = badgeY + (badgeS - 96.36f * cScale) / 2f + 0.5f;
+            g.TranslateTransform(cX, cY);
+            g.ScaleTransform(cScale, cScale);
+            using (var cBrush = new SolidBrush(Color.White)) {
+                g.FillPath(cBrush, discordPath);
+            }
+            g.Restore(dState);
 
-            // 4. Right side: App info (52px tall stack matched 1:1 with the 52x52 icon)
-            float infoX = 82f;
-            float infoW = w - infoX - 16f;
-            using (var fTitle = new Font("Segoe UI", 11.2f, FontStyle.Bold))
+            // 4. Right side: App info (48px tall stack matched 1:1 with the 48x48 badge)
+            float infoX = 76f;
+            float infoW = w - infoX - 14f;
+            using (var fTitle = new Font("Segoe UI", 10.8f, FontStyle.Bold))
             using (var bTitle = new SolidBrush(Color.FromArgb(245, 246, 250))) {
-                g.DrawString(APP_NAME, fTitle, bTitle, new RectangleF(infoX, 40f, infoW, 21f), sfLeft);
+                g.DrawString(APP_NAME, fTitle, bTitle, new RectangleF(infoX, 38f, infoW, 19f), sfLeft);
             }
-            using (var fStatus = new Font("Segoe UI", 8.5f, FontStyle.Regular))
+            using (var fStatus = new Font("Segoe UI", 8.2f, FontStyle.Regular))
             using (var bStatus = new SolidBrush(Color.FromArgb(182, 190, 208))) {
-                g.DrawString(statusText, fStatus, bStatus, new RectangleF(infoX, 62f, infoW, 16f), sfLeft);
+                g.DrawString(statusText, fStatus, bStatus, new RectangleF(infoX, 58f, infoW, 15f), sfLeft);
             }
-            using (var fDetail = new Font("Segoe UI", 7.6f, FontStyle.Regular))
+            using (var fDetail = new Font("Segoe UI", 7.3f, FontStyle.Regular))
             using (var bDetail = new SolidBrush(Color.FromArgb(124, 132, 154))) {
-                g.DrawString(detailText, fDetail, bDetail, new RectangleF(infoX, 78f, infoW, 15f), sfLeft);
+                g.DrawString(detailText, fDetail, bDetail, new RectangleF(infoX, 74f, infoW, 14f), sfLeft);
             }
             sfLeft.Dispose();
 
