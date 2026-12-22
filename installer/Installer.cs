@@ -18,17 +18,20 @@ static class Program {
     const string BASE_URL = "https://github.com/Sals96/discord-phoenix/releases/latest/download";
     const string VERSION_URL = BASE_URL + "/version.json";
     const string DOWNLOAD_URL = BASE_URL + "/discord-phoenix.zip";
+    const string LAUNCHER_VERSION = "5.1";
 
 #if INSTANCE2
     const bool IS_SECOND = true;
     const string APP_NAME = "Discord Phoenix 2";
     const string SETUP_TITLE = "Discord Phoenix 2";
     const string UNINSTALL_KEY = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\DiscordPhoenix2";
+    const string LAUNCHER_URL = BASE_URL + "/DiscordPhoenix2Setup.exe";
 #else
     const bool IS_SECOND = false;
     const string APP_NAME = "Discord Phoenix";
     const string SETUP_TITLE = "Discord Phoenix";
     const string UNINSTALL_KEY = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\DiscordPhoenix";
+    const string LAUNCHER_URL = BASE_URL + "/DiscordPhoenixSetup.exe";
 #endif
 
     // Exact ASAPs logo vector paths (viewBox 0 0 512 338)
@@ -88,11 +91,24 @@ static class Program {
             RunUninstall();
             return;
         }
+        if (args.Length >= 1 && string.Equals(args[0], "--finish-self-update", StringComparison.OrdinalIgnoreCase)) {
+            FinishSelfUpdate();
+            return;
+        }
         bool isLaunchMode = args.Length > 0 && string.Equals(args[0], "--launch", StringComparison.OrdinalIgnoreCase);
 
         if (isLaunchMode && File.Exists(ExePath)) {
+            CleanupTempLauncher();
             string localVer = File.Exists(VersionFile) ? File.ReadAllText(VersionFile).Trim() : "";
-            string remoteVer = FetchRemoteVersion(3500);
+            string remoteVer, remoteLauncherVer;
+            FetchRemoteInfo(3500, out remoteVer, out remoteLauncherVer);
+
+            // Self-update Launcher.exe if a newer launcher_version is published
+            if (!string.IsNullOrEmpty(remoteLauncherVer) &&
+                !string.Equals(remoteLauncherVer, LAUNCHER_VERSION, StringComparison.OrdinalIgnoreCase)) {
+                if (TryDownloadAndSwapLauncher()) return;
+            }
+
             if (string.IsNullOrEmpty(remoteVer) || string.Equals(localVer, remoteVer, StringComparison.OrdinalIgnoreCase)) {
                 LaunchApp();
                 return;
@@ -108,21 +124,90 @@ static class Program {
         Application.Run(new InstallerForm(false, null));
     }
 
-    static string FetchRemoteVersion(int timeoutMs) {
+    static void CleanupTempLauncher() {
+        try {
+            string tmp = Path.Combine(InstallDir, "Launcher.new.exe");
+            if (File.Exists(tmp)) File.Delete(tmp);
+        } catch { }
+    }
+
+    static bool TryDownloadAndSwapLauncher() {
+        try {
+            string tmp = Path.Combine(InstallDir, "Launcher.new.exe");
+            var req = (HttpWebRequest)WebRequest.Create(LAUNCHER_URL);
+            req.UserAgent = "DiscordPhoenixUpdater/5.1";
+            req.Timeout = 10000;
+            req.ReadWriteTimeout = 15000;
+            req.AllowAutoRedirect = true;
+            using (var resp = (HttpWebResponse)req.GetResponse())
+            using (var stream = resp.GetResponseStream())
+            using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None)) {
+                stream.CopyTo(fs);
+            }
+            if (new FileInfo(tmp).Length > 50000) {
+                Process.Start(new ProcessStartInfo {
+                    FileName = tmp,
+                    Arguments = "--finish-self-update",
+                    WorkingDirectory = InstallDir,
+                    UseShellExecute = false
+                });
+                return true;
+            }
+        } catch { }
+        return false;
+    }
+
+    static void FinishSelfUpdate() {
+        string installDir = InstallDir;
+        string launcherPath = Path.Combine(installDir, "Launcher.exe");
+        string selfPath = Application.ExecutablePath;
+        for (int i = 0; i < 15; i++) {
+            try {
+                File.Copy(selfPath, launcherPath, true);
+                break;
+            } catch {
+                Thread.Sleep(200);
+            }
+        }
+        try {
+            string ver = File.Exists(VersionFile) ? File.ReadAllText(VersionFile).Trim() : "latest";
+            string icoPath = Path.Combine(installDir, "app.ico");
+            RegisterUninstallEntry(installDir, launcherPath, icoPath, ver);
+        } catch { }
+        try {
+            Process.Start(new ProcessStartInfo {
+                FileName = launcherPath,
+                Arguments = "--launch",
+                WorkingDirectory = installDir,
+                UseShellExecute = false
+            });
+        } catch { }
+    }
+
+    static void FetchRemoteInfo(int timeoutMs, out string appVer, out string launcherVer) {
+        appVer = null;
+        launcherVer = null;
         try {
             var req = (HttpWebRequest)WebRequest.Create(VERSION_URL);
-            req.UserAgent = "DiscordPhoenixUpdater/4.0";
+            req.UserAgent = "DiscordPhoenixUpdater/5.1";
             req.Timeout = timeoutMs;
             req.ReadWriteTimeout = timeoutMs;
             req.AllowAutoRedirect = true;
             using (var resp = (HttpWebResponse)req.GetResponse())
             using (var reader = new StreamReader(resp.GetResponseStream())) {
                 string json = reader.ReadToEnd();
-                var m = Regex.Match(json, "\"version\"\\s*:\\s*\"([^\"]+)\"");
-                if (m.Success) return m.Groups[1].Value.Trim();
+                var m1 = Regex.Match(json, "\"version\"\\s*:\\s*\"([^\"]+)\"");
+                if (m1.Success) appVer = m1.Groups[1].Value.Trim();
+                var m2 = Regex.Match(json, "\"launcher_version\"\\s*:\\s*\"([^\"]+)\"");
+                if (m2.Success) launcherVer = m2.Groups[1].Value.Trim();
             }
         } catch { }
-        return null;
+    }
+
+    static string FetchRemoteVersion(int timeoutMs) {
+        string appVer, launcherVer;
+        FetchRemoteInfo(timeoutMs, out appVer, out launcherVer);
+        return appVer;
     }
 
     static void RunUninstall() {
