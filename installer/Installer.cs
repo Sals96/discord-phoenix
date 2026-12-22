@@ -1,9 +1,13 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -22,6 +26,11 @@ static class Program {
     const string APP_NAME = "Discord Phoenix";
     const string SETUP_TITLE = "Discord Phoenix";
 #endif
+
+    // Exact ASAPs logo vector paths (viewBox 0 0 512 338)
+    const string ASAPS_P1 = "M 201.2 30.4 L 188.2 22.4 L 186.2 21.9 L 181.2 19.2 L 171.0 15.1 L 165.5 13.9 L 164.2 13.1 L 161.0 12.3 L 157.2 12.0 L 154.5 11.0 L 151.5 11.0 L 148.8 10.0 L 142.5 10.0 L 140.8 9.3 L 127.2 9.3 L 125.0 10.0 L 117.0 10.3 L 115.5 11.0 L 111.5 11.3 L 110.2 11.9 L 107.0 12.0 L 105.2 12.9 L 103.0 13.1 L 101.5 13.9 L 95.8 15.3 L 87.5 18.9 L 83.5 20.1 L 73.5 25.1 L 59.2 34.4 L 56.8 36.7 L 54.2 38.3 L 43.1 49.3 L 36.3 57.2 L 28.4 68.2 L 26.9 71.5 L 24.2 75.5 L 19.1 85.8 L 17.1 91.0 L 15.9 95.5 L 15.1 96.8 L 14.9 98.5 L 14.3 99.8 L 14.0 102.2 L 13.1 104.0 L 13.0 106.2 L 12.3 107.8 L 12.0 111.2 L 11.0 114.5 L 11.0 118.2 L 10.0 121.0 L 10.0 128.0 L 9.3 130.2 L 9.3 144.5 L 10.0 146.5 L 10.0 151.8 L 11.0 154.5 L 11.0 157.5 L 12.0 160.5 L 12.0 162.8 L 13.0 165.5 L 13.1 167.5 L 16.2 177.8 L 17.9 181.2 L 18.1 183.0 L 19.9 186.2 L 20.2 188.0 L 25.2 198.0 L 30.3 206.5 L 34.5 212.5 L 39.8 218.8 L 45.2 224.2 L 52.5 229.4 L 56.5 231.4 L 65.2 233.7 L 77.0 233.7 L 78.5 232.8 L 80.0 232.7 L 81.5 231.8 L 83.0 231.6 L 87.0 229.5 L 93.0 224.7 L 94.0 223.0 L 98.4 218.2 L 103.6 208.0 L 104.9 204.2 L 107.5 199.2 L 108.9 195.2 L 110.6 192.2 L 112.9 186.2 L 116.6 178.8 L 116.9 177.2 L 120.5 170.0 L 123.9 161.2 L 125.6 158.0 L 125.9 156.2 L 130.5 147.0 L 130.9 145.2 L 132.7 141.8 L 132.9 140.2 L 136.5 133.2 L 136.9 131.2 L 141.6 121.8 L 144.9 113.2 L 147.1 108.8 L 148.3 107.6 L 149.9 109.3 L 151.1 113.2 L 152.9 116.2 L 153.3 118.0 L 160.9 134.2 L 162.1 138.0 L 164.9 143.2 L 165.2 145.0 L 172.9 161.2 L 173.1 163.0 L 181.9 181.2 L 182.3 183.0 L 185.1 189.2 L 187.3 192.6 L 187.9 192.2 L 197.4 178.5 L 200.4 173.5 L 203.6 167.2 L 203.7 164.8 L 201.9 161.5 L 201.5 159.8 L 198.6 153.5 L 195.9 148.5 L 195.5 146.8 L 191.9 139.5 L 189.5 133.5 L 186.9 128.5 L 185.6 124.5 L 182.9 119.5 L 182.6 118.0 L 178.9 110.5 L 177.6 106.5 L 174.9 101.5 L 174.6 100.0 L 170.9 92.5 L 166.5 81.5 L 164.7 78.5 L 160.5 74.1 L 158.2 72.4 L 154.2 70.4 L 150.0 69.4 L 146.8 69.5 L 143.0 70.0 L 139.8 71.3 L 135.2 74.3 L 132.3 77.2 L 130.1 80.5 L 124.2 93.8 L 123.9 95.5 L 122.1 98.5 L 120.9 102.5 L 114.1 116.8 L 113.9 118.5 L 111.2 123.5 L 109.9 127.5 L 107.2 132.8 L 106.9 134.5 L 104.1 139.8 L 103.9 141.5 L 102.1 144.5 L 99.9 150.5 L 94.1 162.8 L 92.9 166.5 L 86.1 180.8 L 85.9 182.5 L 83.2 187.5 L 81.9 191.5 L 76.0 203.2 L 73.5 205.9 L 71.2 206.2 L 66.2 205.9 L 64.0 204.7 L 60.5 201.5 L 58.0 198.8 L 52.9 191.5 L 49.9 186.5 L 44.9 176.5 L 44.5 174.8 L 42.9 171.5 L 41.6 166.8 L 40.8 165.2 L 39.7 159.5 L 38.8 157.2 L 38.7 154.8 L 37.8 152.5 L 37.5 146.0 L 36.8 144.0 L 36.8 127.5 L 37.5 125.8 L 37.8 119.2 L 38.5 117.8 L 39.8 110.2 L 40.8 106.5 L 41.6 105.0 L 41.8 103.5 L 42.6 102.0 L 42.8 100.5 L 44.6 96.8 L 44.9 95.2 L 49.6 87.2 L 50.9 84.3 L 54.4 79.5 L 55.1 78.0 L 58.0 74.0 L 62.5 69.2 L 74.0 58.0 L 87.2 48.9 L 100.2 42.9 L 109.2 39.9 L 111.8 39.7 L 113.5 38.8 L 117.0 38.5 L 118.5 37.8 L 124.8 37.5 L 126.8 36.8 L 139.2 36.8 L 141.2 37.5 L 148.2 37.8 L 150.8 38.7 L 153.2 38.8 L 155.0 39.7 L 157.5 39.9 L 161.8 41.6 L 166.5 42.9 L 180.8 50.0 L 190.5 56.9 L 196.2 62.2 L 198.0 63.3 L 202.7 68.0 L 213.7 83.0 L 220.9 96.2 L 221.3 98.0 L 223.9 103.2 L 224.1 105.0 L 224.9 106.2 L 227.1 113.2 L 227.5 113.6 L 228.6 112.2 L 231.6 105.8 L 231.9 104.3 L 233.4 102.2 L 233.9 100.2 L 238.5 91.0 L 238.9 89.2 L 240.6 86.2 L 243.1 80.8 L 243.1 80.0 L 240.6 74.8 L 238.9 72.5 L 236.2 67.2 L 232.5 61.5 L 225.5 52.2 L 217.8 43.8 L 216.0 42.7 L 210.5 37.3 Z";
+    const string ASAPS_P2 = "M 478.4 60.2 L 472.7 53.3 L 469.0 49.7 L 468.2 48.0 L 460.8 40.5 L 458.0 38.7 L 452.5 33.5 L 449.3 31.9 L 446.5 29.5 L 441.2 26.1 L 430.2 20.2 L 428.2 19.9 L 423.2 17.4 L 418.2 15.9 L 417.0 15.1 L 411.5 13.9 L 410.2 13.1 L 408.5 12.9 L 407.2 12.3 L 402.5 12.0 L 400.5 11.0 L 397.5 10.9 L 395.8 10.0 L 389.8 10.0 L 387.5 9.3 L 371.0 9.3 L 369.2 10.0 L 363.5 10.0 L 361.5 11.0 L 358.2 11.0 L 356.2 12.0 L 351.8 12.3 L 350.5 12.9 L 348.8 13.1 L 347.2 13.9 L 341.8 15.1 L 333.5 18.1 L 330.5 19.9 L 328.8 20.1 L 318.5 25.4 L 313.5 28.9 L 312.2 29.3 L 300.0 38.5 L 291.7 46.7 L 290.4 47.5 L 283.5 55.2 L 275.4 66.5 L 271.9 73.5 L 269.1 77.5 L 260.1 95.5 L 258.9 99.5 L 255.1 106.5 L 252.3 112.8 L 251.9 114.5 L 248.1 121.8 L 247.9 123.5 L 245.1 128.5 L 243.9 132.5 L 240.1 139.5 L 237.3 145.8 L 236.9 147.5 L 234.2 152.5 L 233.9 154.5 L 230.1 161.5 L 227.9 167.5 L 226.7 169.0 L 222.9 177.5 L 219.1 183.5 L 217.9 186.5 L 216.2 188.5 L 214.9 191.5 L 206.7 203.7 L 204.3 206.2 L 202.7 208.7 L 191.7 219.7 L 189.2 221.3 L 179.7 229.7 L 173.2 234.3 L 170.8 236.7 L 158.2 246.3 L 155.8 248.7 L 145.2 256.5 L 135.7 264.7 L 134.3 265.3 L 128.3 270.1 L 125.7 272.7 L 124.2 273.3 L 121.8 275.7 L 119.2 277.3 L 115.7 280.7 L 107.0 287.1 L 106.0 286.9 L 105.6 286.0 L 105.6 245.6 L 105.0 245.6 L 98.5 249.9 L 93.3 252.1 L 92.5 252.9 L 87.8 254.1 L 86.2 254.9 L 79.3 256.3 L 79.0 257.5 L 79.0 317.2 L 81.3 322.5 L 85.3 326.5 L 89.0 328.5 L 95.8 328.7 L 99.8 327.6 L 101.2 326.8 L 107.0 322.0 L 108.4 321.4 L 117.0 314.0 L 118.5 313.4 L 132.0 302.1 L 133.5 301.4 L 137.5 298.2 L 142.0 294.0 L 143.5 293.4 L 156.0 283.0 L 157.8 282.2 L 166.0 275.0 L 172.5 270.5 L 175.0 268.0 L 182.5 262.5 L 190.0 256.0 L 196.5 251.5 L 206.0 243.0 L 208.5 241.5 L 218.0 232.0 L 219.9 229.3 L 227.7 220.2 L 230.4 216.5 L 231.0 215.0 L 235.4 209.5 L 238.9 203.2 L 240.6 201.2 L 242.9 196.2 L 244.5 194.0 L 258.6 165.2 L 259.9 161.2 L 262.6 156.2 L 264.9 150.2 L 266.4 148.2 L 266.9 146.2 L 269.5 141.2 L 270.9 137.2 L 273.5 132.2 L 274.9 128.2 L 277.6 123.2 L 280.5 117.0 L 280.9 115.2 L 284.6 108.0 L 284.9 106.2 L 292.9 90.2 L 296.4 85.2 L 297.9 82.3 L 302.4 76.5 L 303.0 75.0 L 308.0 69.8 L 309.0 68.0 L 314.0 63.0 L 315.8 62.0 L 322.0 56.0 L 323.5 55.4 L 331.2 49.9 L 338.2 45.9 L 342.2 44.6 L 345.2 42.9 L 347.8 42.5 L 351.5 40.8 L 357.2 39.7 L 359.2 38.8 L 361.8 38.6 L 363.5 37.8 L 372.8 37.5 L 375.2 36.8 L 385.0 36.8 L 387.0 37.5 L 395.0 37.8 L 397.0 38.7 L 399.5 38.8 L 401.5 39.7 L 407.2 40.8 L 411.8 42.7 L 413.5 42.9 L 427.5 49.9 L 433.5 53.9 L 438.8 58.0 L 450.5 69.8 L 457.7 79.0 L 465.9 93.2 L 469.0 101.2 L 471.1 108.8 L 471.9 110.0 L 471.7 111.5 L 472.1 114.0 L 472.9 115.5 L 473.0 118.5 L 474.0 120.5 L 474.3 129.5 L 475.0 131.5 L 475.0 141.0 L 474.3 143.0 L 473.9 153.2 L 473.1 154.8 L 472.9 157.2 L 472.3 158.5 L 470.9 165.2 L 470.1 166.8 L 468.9 172.2 L 467.1 175.5 L 466.9 177.5 L 462.9 185.5 L 459.4 190.5 L 457.9 193.5 L 456.3 195.3 L 455.7 196.7 L 451.5 201.2 L 450.5 203.0 L 441.7 211.7 L 432.5 218.9 L 426.5 222.1 L 424.5 223.9 L 422.2 224.6 L 418.5 226.9 L 416.5 227.1 L 413.5 228.9 L 408.8 230.3 L 405.2 231.9 L 401.8 232.3 L 400.5 232.9 L 398.8 233.1 L 397.2 233.9 L 395.0 234.0 L 392.2 235.0 L 386.5 235.2 L 366.5 235.0 L 364.8 234.3 L 360.5 233.9 L 359.2 233.1 L 356.0 232.3 L 352.5 231.9 L 349.0 230.3 L 344.2 228.9 L 332.2 222.9 L 323.0 216.7 L 319.0 213.7 L 307.0 201.7 L 297.1 187.8 L 292.0 177.8 L 289.6 171.5 L 287.9 168.5 L 286.7 163.8 L 285.8 162.2 L 285.5 159.4 L 284.2 160.8 L 283.9 162.5 L 281.1 167.5 L 278.3 173.8 L 277.9 175.5 L 273.1 184.5 L 269.1 194.2 L 274.3 204.2 L 282.0 215.2 L 284.7 218.0 L 286.5 220.8 L 300.2 234.2 L 311.2 242.4 L 321.5 248.6 L 333.5 254.4 L 338.5 255.9 L 341.8 257.4 L 345.2 257.8 L 349.8 259.7 L 358.2 260.8 L 360.2 261.7 L 364.0 261.8 L 365.8 262.5 L 388.2 262.7 L 393.8 262.5 L 395.5 261.8 L 399.0 261.7 L 400.5 260.8 L 408.5 259.7 L 423.8 254.6 L 438.2 247.6 L 445.5 243.2 L 452.4 238.4 L 459.2 232.7 L 469.7 222.5 L 472.0 219.0 L 475.7 215.2 L 483.4 204.5 L 491.4 189.2 L 491.9 187.2 L 494.7 181.0 L 494.9 179.2 L 496.6 175.8 L 497.9 170.2 L 498.7 168.5 L 498.8 166.5 L 499.5 165.2 L 499.8 160.5 L 500.6 159.0 L 500.8 155.2 L 501.7 153.2 L 501.8 148.8 L 502.5 146.5 L 502.5 128.0 L 501.8 126.2 L 501.7 120.0 L 500.8 118.2 L 500.7 114.2 L 499.8 112.2 L 499.4 107.5 L 498.8 106.2 L 498.6 104.5 L 497.8 103.2 L 497.7 101.2 L 496.9 99.5 L 496.7 97.8 L 495.8 96.2 L 494.6 91.8 L 493.8 90.2 L 493.7 88.8 L 486.4 73.5 Z";
+    const string ASAPS_P3 = "M 350.0 88.0 L 348.0 88.7 L 344.1 92.5 L 343.3 96.0 L 343.3 175.2 L 344.1 179.2 L 347.3 182.7 L 350.5 184.4 L 354.0 184.4 L 358.2 182.4 L 363.2 178.9 L 368.5 176.2 L 386.2 164.9 L 394.2 160.4 L 399.2 156.9 L 402.5 155.2 L 407.2 151.9 L 421.5 143.4 L 423.6 141.2 L 424.7 139.0 L 425.4 135.8 L 424.8 134.2 L 424.6 132.0 L 423.8 130.5 L 419.2 126.4 L 406.2 118.9 L 404.2 117.1 L 396.2 112.9 L 391.5 109.4 L 388.2 107.9 L 378.2 101.9 L 373.2 98.4 L 368.2 95.9 L 360.2 90.4 L 358.3 89.9 L 356.0 88.3 Z";
 
     static string InstallDir {
         get {
@@ -78,7 +87,7 @@ static class Program {
     static string FetchRemoteVersion(int timeoutMs) {
         try {
             var req = (HttpWebRequest)WebRequest.Create(VERSION_URL);
-            req.UserAgent = "DiscordPhoenixUpdater/3.0";
+            req.UserAgent = "DiscordPhoenixUpdater/4.0";
             req.Timeout = timeoutMs;
             req.ReadWriteTimeout = timeoutMs;
             req.AllowAutoRedirect = true;
@@ -109,79 +118,255 @@ static class Program {
     }
 
     class InstallerForm : Form {
-        Label titleLabel;
-        Label statusLabel;
-        Label detailLabel;
-        ProgressBar progressBar;
-        bool isUpdate;
-        string targetVersion;
+        [DllImport("dwmapi.dll")]
+        static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+        [DllImport("user32.dll")]
+        static extern bool ReleaseCapture();
+        [DllImport("user32.dll")]
+        static extern IntPtr SendMessage(IntPtr hWnd, int msg, int wp, int lp);
+
+        readonly GraphicsPath logoPath;
+        readonly Timer animTimer;
+        readonly Stopwatch clock = Stopwatch.StartNew();
+
+        string statusText;
+        string detailText = "";
+        float progress = 0f;
+        bool indeterminate = true;
+        bool closeHover = false;
+        readonly Rectangle closeRect = new Rectangle(276, 12, 28, 28);
+
+        readonly bool isUpdate;
+        readonly string targetVersion;
 
         public InstallerForm(bool isUpdate, string targetVersion) {
             this.isUpdate = isUpdate;
             this.targetVersion = targetVersion;
+            this.statusText = isUpdate ? ("Updating to " + targetVersion + "...") : "Starting setup...";
 
-            Text = isUpdate ? (SETUP_TITLE + " - Auto Update") : (SETUP_TITLE + " Setup");
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            MaximizeBox = false;
-            MinimizeBox = false;
+            Text = SETUP_TITLE;
+            FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(440, 185);
-            BackColor = Color.FromArgb(43, 45, 49);
-            ForeColor = Color.FromArgb(242, 243, 245);
-            Font = new Font("Segoe UI", 10F);
+            ClientSize = new Size(316, 356);
+            BackColor = Color.FromArgb(18, 20, 28);
+            DoubleBuffered = true;
+            ShowInTaskbar = true;
 
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
-            titleLabel = new Label {
-                Text = APP_NAME,
-                Font = new Font("Segoe UI", 16F, FontStyle.Bold),
-                ForeColor = Color.White,
-                AutoSize = false,
-                TextAlign = ContentAlignment.MiddleCenter,
-                Bounds = new Rectangle(20, 20, 400, 36)
+            logoPath = BuildAsapsPath();
+
+            animTimer = new Timer { Interval = 16 };
+            animTimer.Tick += (s, e) => Invalidate();
+            animTimer.Start();
+
+            MouseDown += (s, e) => {
+                if (e.Button == MouseButtons.Left) {
+                    if (closeRect.Contains(e.Location)) {
+                        Close();
+                        return;
+                    }
+                    ReleaseCapture();
+                    SendMessage(Handle, 0xA1, 0x2, 0);
+                }
+            };
+            MouseMove += (s, e) => {
+                bool h = closeRect.Contains(e.Location);
+                if (h != closeHover) {
+                    closeHover = h;
+                    Cursor = h ? Cursors.Hand : Cursors.Default;
+                    Invalidate(closeRect);
+                }
             };
 
-            statusLabel = new Label {
-                Text = isUpdate ? ("พบเวอร์ชันใหม่ (" + targetVersion + ") กำลังอัปเดต...") : "กำลังเตรียมการติดตั้ง...",
-                Font = new Font("Segoe UI", 10.5F),
-                ForeColor = Color.FromArgb(219, 222, 225),
-                AutoSize = false,
-                TextAlign = ContentAlignment.MiddleCenter,
-                Bounds = new Rectangle(20, 66, 400, 26)
-            };
-
-            progressBar = new ProgressBar {
-                Bounds = new Rectangle(30, 102, 380, 22),
-                Minimum = 0,
-                Maximum = 100,
-                Style = ProgressBarStyle.Continuous
-            };
-
-            detailLabel = new Label {
-                Text = "",
-                Font = new Font("Segoe UI", 9F),
-                ForeColor = Color.FromArgb(148, 155, 164),
-                AutoSize = false,
-                TextAlign = ContentAlignment.MiddleCenter,
-                Bounds = new Rectangle(20, 134, 400, 24)
-            };
-
-            Controls.AddRange(new Control[] { titleLabel, statusLabel, progressBar, detailLabel });
             Shown += async (s, e) => await RunInstall();
         }
 
-        void SetUI(string status, string detail, int? pct = null, ProgressBarStyle? style = null) {
+        protected override void OnHandleCreated(EventArgs e) {
+            base.OnHandleCreated(e);
+            // Windows 11 native rounded corners + drop shadow
+            int pref = 2; // DWMWCP_ROUND
+            try { DwmSetWindowAttribute(Handle, 33, ref pref, sizeof(int)); } catch { }
+            // Fallback rounded region for Windows 10
+            using (var rgnPath = RoundedRect(new RectangleF(0, 0, Width, Height), 16f)) {
+                Region = new Region(rgnPath);
+            }
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e) {
+            animTimer.Stop();
+            animTimer.Dispose();
+            logoPath.Dispose();
+            base.OnFormClosed(e);
+        }
+
+        static GraphicsPath BuildAsapsPath() {
+            var gp = new GraphicsPath(FillMode.Winding);
+            AddPoly(gp, ASAPS_P1);
+            AddPoly(gp, ASAPS_P2);
+            AddPoly(gp, ASAPS_P3);
+            return gp;
+        }
+
+        static void AddPoly(GraphicsPath gp, string d) {
+            var tokens = d.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            var pts = new List<PointF>();
+            int i = 0;
+            while (i < tokens.Length) {
+                string t = tokens[i];
+                if (t == "M" || t == "L") {
+                    float x = float.Parse(tokens[i + 1], CultureInfo.InvariantCulture);
+                    float y = float.Parse(tokens[i + 2], CultureInfo.InvariantCulture);
+                    pts.Add(new PointF(x, y));
+                    i += 3;
+                } else {
+                    i++;
+                }
+            }
+            if (pts.Count >= 3) gp.AddPolygon(pts.ToArray());
+        }
+
+        static GraphicsPath RoundedRect(RectangleF r, float radius) {
+            float d = radius * 2f;
+            var gp = new GraphicsPath();
+            gp.AddArc(r.X, r.Y, d, d, 180, 90);
+            gp.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            gp.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            gp.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            gp.CloseFigure();
+            return gp;
+        }
+
+        protected override void OnPaint(PaintEventArgs e) {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+            float t = (float)clock.Elapsed.TotalSeconds;
+            int w = ClientSize.Width;
+            int h = ClientSize.Height;
+
+            // 1. Deep Discord dark background with subtle top ambient glow
+            using (var bgBrush = new LinearGradientBrush(new Rectangle(0, 0, w, h),
+                Color.FromArgb(20, 23, 34), Color.FromArgb(14, 16, 23), 90f)) {
+                g.FillRectangle(bgBrush, 0, 0, w, h);
+            }
+            using (var glowPath = new GraphicsPath()) {
+                glowPath.AddEllipse(w / 2f - 135f, 20f, 270f, 210f);
+                using (var pgb = new PathGradientBrush(glowPath)) {
+                    int glowAlpha = (int)(38 + 14 * Math.Sin(t * 2.2));
+                    pgb.CenterColor = Color.FromArgb(glowAlpha, 125, 211, 252);
+                    pgb.SurroundColors = new[] { Color.FromArgb(0, 88, 101, 242) };
+                    g.FillPath(pgb, glowPath);
+                }
+            }
+
+            // 2. Subtle 1px outer frame
+            using (var borderPath = RoundedRect(new RectangleF(0.5f, 0.5f, w - 1f, h - 1f), 15.5f))
+            using (var pen = new Pen(Color.FromArgb(28, 255, 255, 255), 1f)) {
+                g.DrawPath(pen, borderPath);
+            }
+
+            // 3. Subtle close button (top-right)
+            if (closeHover) {
+                using (var cb = new SolidBrush(Color.FromArgb(30, 255, 255, 255)))
+                using (var cp = RoundedRect(closeRect, 7f)) {
+                    g.FillPath(cb, cp);
+                }
+            }
+            using (var xPen = new Pen(closeHover ? Color.White : Color.FromArgb(130, 140, 160), 1.6f)) {
+                xPen.StartCap = LineCap.Round;
+                xPen.EndCap = LineCap.Round;
+                g.DrawLine(xPen, closeRect.X + 9, closeRect.Y + 9, closeRect.Right - 9, closeRect.Bottom - 9);
+                g.DrawLine(xPen, closeRect.Right - 9, closeRect.Y + 9, closeRect.X + 9, closeRect.Bottom - 9);
+            }
+
+            // 4. Animated ASAPs Logo (smooth float + Infinity Flow shimmer sweep)
+            float floatY = (float)(Math.Sin(t * 2.4) * 3.5);
+            float scale = 0.31f; // ~158x105 px
+            float logoW = 512f * scale;
+            float logoH = 338f * scale;
+            float logoX = (w - logoW) / 2f;
+            float logoY = 66f + floatY;
+
+            var state = g.Save();
+            g.TranslateTransform(logoX, logoY);
+            g.ScaleTransform(scale, scale);
+
+            // Animated gradient sweep across the ASAPs logo
+            float sweep = (t * 0.55f) % 2.0f;
+            float gx1 = -200f + sweep * 512f;
+            using (var grad = new LinearGradientBrush(
+                new PointF(gx1, 0f), new PointF(gx1 + 520f, 340f),
+                Color.FromArgb(125, 211, 252), Color.White)) {
+                var cb = new ColorBlend(3);
+                cb.Colors = new[] {
+                    Color.FromArgb(125, 211, 252),
+                    Color.FromArgb(165, 180, 252),
+                    Color.White
+                };
+                cb.Positions = new[] { 0f, 0.5f, 1f };
+                grad.InterpolationColors = cb;
+                grad.WrapMode = WrapMode.TileFlipXY;
+                g.FillPath(grad, logoPath);
+            }
+            g.Restore(state);
+
+            // 5. Title & Status text (Discord Updater style)
+            var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+            using (var fTitle = new Font("Segoe UI", 12.5f, FontStyle.Bold))
+            using (var bTitle = new SolidBrush(Color.FromArgb(245, 246, 250))) {
+                g.DrawString(APP_NAME.ToUpperInvariant(), fTitle, bTitle, new RectangleF(20, 200, w - 40, 26), sf);
+            }
+            using (var fStatus = new Font("Segoe UI", 9.5f, FontStyle.Regular))
+            using (var bStatus = new SolidBrush(Color.FromArgb(175, 182, 198))) {
+                g.DrawString(statusText, fStatus, bStatus, new RectangleF(20, 232, w - 40, 24), sf);
+            }
+
+            // 6. Sleek Discord Blurple rounded progress bar
+            RectangleF barRect = new RectangleF(36, 272, w - 72, 7);
+            using (var trackPath = RoundedRect(barRect, 3.5f))
+            using (var trackBrush = new SolidBrush(Color.FromArgb(36, 39, 52))) {
+                g.FillPath(trackBrush, trackPath);
+
+                g.SetClip(trackPath);
+                if (indeterminate) {
+                    float segW = barRect.Width * 0.36f;
+                    float pos = ((t * 1.15f) % 1.4f) * (barRect.Width + segW) - segW;
+                    RectangleF seg = new RectangleF(barRect.X + pos, barRect.Y, segW, barRect.Height);
+                    using (var fillBrush = new LinearGradientBrush(seg,
+                        Color.FromArgb(88, 101, 242), Color.FromArgb(125, 211, 252), 0f)) {
+                        g.FillRectangle(fillBrush, seg);
+                    }
+                } else {
+                    float fillW = Math.Max(6f, barRect.Width * Math.Max(0f, Math.Min(1f, progress)));
+                    RectangleF fillRect = new RectangleF(barRect.X, barRect.Y, fillW, barRect.Height);
+                    using (var fillBrush = new LinearGradientBrush(barRect,
+                        Color.FromArgb(88, 101, 242), Color.FromArgb(125, 211, 252), 0f))
+                    using (var fillPath = RoundedRect(fillRect, 3.5f)) {
+                        g.FillPath(fillBrush, fillPath);
+                    }
+                }
+                g.ResetClip();
+            }
+
+            // 7. Detail line (MB / %)
+            using (var fDetail = new Font("Segoe UI", 8.5f, FontStyle.Regular))
+            using (var bDetail = new SolidBrush(Color.FromArgb(115, 122, 140))) {
+                g.DrawString(detailText, fDetail, bDetail, new RectangleF(20, 290, w - 40, 22), sf);
+            }
+            sf.Dispose();
+        }
+
+        void SetUI(string status, string detail, float? pct, bool isIndet) {
             if (InvokeRequired) {
-                BeginInvoke((Action)(() => SetUI(status, detail, pct, style)));
+                BeginInvoke((Action)(() => SetUI(status, detail, pct, isIndet)));
                 return;
             }
-            if (status != null) statusLabel.Text = status;
-            if (detail != null) detailLabel.Text = detail;
-            if (style.HasValue) progressBar.Style = style.Value;
-            if (pct.HasValue) {
-                int v = Math.Max(0, Math.Min(100, pct.Value));
-                progressBar.Value = v;
-            }
+            if (status != null) statusText = status;
+            if (detail != null) detailText = detail;
+            indeterminate = isIndet;
+            if (pct.HasValue) progress = pct.Value;
         }
 
         static void KillInDir(string processName, string dir) {
@@ -222,12 +407,13 @@ static class Program {
             string launcherPath = Path.Combine(installDir, "Launcher.exe");
 
             try {
+                SetUI(isUpdate ? "Checking for updates..." : "Checking latest version...", "", 0f, true);
                 string ver = targetVersion ?? await Task.Run(() => FetchRemoteVersion(6000)) ?? "latest";
 
-                SetUI((isUpdate ? "กำลังอัปเดต " : "กำลังดาวน์โหลด ") + APP_NAME + "...", "เชื่อมต่อเซิร์ฟเวอร์...", 0, ProgressBarStyle.Continuous);
+                SetUI(isUpdate ? "Downloading update..." : "Downloading...", "Connecting...", 0f, true);
                 await Task.Run(() => DownloadFile(DOWNLOAD_URL, tempZip));
 
-                SetUI("กำลังเตรียมโฟลเดอร์ติดตั้ง...", installDir, 0, ProgressBarStyle.Marquee);
+                SetUI("Preparing installation...", "", 0f, true);
                 await Task.Run(() => {
                     KillInDir(IS_SECOND ? "DiscordDevelopment2" : "DiscordDevelopment", installDir);
                     Directory.CreateDirectory(installDir);
@@ -244,7 +430,7 @@ static class Program {
                     }
                 });
 
-                SetUI((isUpdate ? "กำลังอัปเดต " : "กำลังติดตั้ง ") + APP_NAME + "...", "แตกไฟล์โปรแกรม...", 0, ProgressBarStyle.Continuous);
+                SetUI(isUpdate ? "Installing update..." : "Installing...", "Extracting files...", 0f, false);
                 await Task.Run(() => {
                     ExtractZipWithProgress(tempZip, installDir);
                     if (IS_SECOND) {
@@ -262,7 +448,7 @@ static class Program {
                     }
                 });
 
-                SetUI("กำลังสร้างไอคอนทางลัด...", "Desktop & Start Menu", 100, ProgressBarStyle.Continuous);
+                SetUI("Creating shortcuts...", "Desktop & Start Menu", 1f, false);
                 string icoPath = Path.Combine(installDir, "app.ico");
                 string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
                 string programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
@@ -271,15 +457,15 @@ static class Program {
                     CreateShortcut(Path.Combine(programs, APP_NAME + ".lnk"), launcherPath, "--launch", installDir, icoPath);
                 });
 
-                SetUI(isUpdate ? "อัปเดตเสร็จสมบูรณ์!" : "ติดตั้งเสร็จสมบูรณ์!", "กำลังเปิด " + APP_NAME + "...", 100, ProgressBarStyle.Continuous);
+                SetUI("Starting " + APP_NAME + "...", "v" + ver, 1f, false);
                 LaunchApp();
-                await Task.Delay(1000);
+                await Task.Delay(900);
                 Close();
             } catch (Exception ex) {
                 if (isUpdate && File.Exists(ExePath)) {
                     LaunchApp();
                 } else {
-                    MessageBox.Show("ติดตั้งไม่สำเร็จ:\n" + ex.Message, SETUP_TITLE, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    MessageBox.Show("Installation failed:\n" + ex.Message, SETUP_TITLE, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
                 Close();
             } finally {
@@ -289,7 +475,7 @@ static class Program {
 
         void DownloadFile(string url, string dest) {
             var req = (HttpWebRequest)WebRequest.Create(url);
-            req.UserAgent = "DiscordPhoenixSetup/3.0";
+            req.UserAgent = "DiscordPhoenixSetup/4.0";
             req.Timeout = 30000;
             req.ReadWriteTimeout = 60000;
             req.AllowAutoRedirect = true;
@@ -304,15 +490,16 @@ static class Program {
                 while ((n = stream.Read(buf, 0, buf.Length)) > 0) {
                     fs.Write(buf, 0, n);
                     readTotal += n;
-                    if (sw.ElapsedMilliseconds >= 150 || readTotal == total) {
+                    if (sw.ElapsedMilliseconds >= 120 || readTotal == total) {
                         sw.Restart();
                         double mb = readTotal / (1024.0 * 1024.0);
                         if (total > 0) {
                             double totalMb = total / (1024.0 * 1024.0);
-                            int pct = (int)((readTotal * 100L) / total);
-                            SetUI(null, string.Format("{0:F1} MB / {1:F1} MB ({2}%)", mb, totalMb, pct), pct);
+                            float p = (float)readTotal / total;
+                            int pct = (int)(p * 100f);
+                            SetUI(null, string.Format("{0:F1} MB / {1:F1} MB · {2}%", mb, totalMb, pct), p, false);
                         } else {
-                            SetUI(null, string.Format("ดาวน์โหลดแล้ว {0:F1} MB", mb), null, ProgressBarStyle.Marquee);
+                            SetUI(null, string.Format("{0:F1} MB", mb), null, true);
                         }
                     }
                 }
@@ -331,8 +518,8 @@ static class Program {
                         entry.ExtractToFile(target, true);
                     }
                     done++;
-                    int pct = total > 0 ? (done * 100) / total : 100;
-                    SetUI(null, string.Format("แตกไฟล์ {0}/{1} ({2}%)", done, total, pct), pct);
+                    float p = total > 0 ? (float)done / total : 1f;
+                    SetUI(null, string.Format("{0}/{1} · {2}%", done, total, (int)(p * 100f)), p, false);
                 }
             }
         }
