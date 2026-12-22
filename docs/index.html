@@ -5,65 +5,239 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Discord Phoenix</title>
   <link rel="icon" href="icon.ico" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0b0d14;
+      --accent: #5865f2;
+      --accent-hover: #6975f5;
+      --surface: rgba(255, 255, 255, 0.055);
+      --surface-hover: rgba(255, 255, 255, 0.095);
+      --text: #f3f4f6;
+      --muted: #8b92a5;
+    }
+
     body {
-      font-family: 'Segoe UI', Tahoma, sans-serif;
-      background: radial-gradient(circle at top, #272b4a 0%, #1e1f22 65%);
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(600px circle at 50% 34%, rgba(88, 101, 242, 0.16), transparent 70%),
+        radial-gradient(900px circle at 50% 100%, rgba(88, 101, 242, 0.06), transparent 60%);
+      color: var(--text);
       min-height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 24px;
+      padding: 32px 20px;
+      -webkit-font-smoothing: antialiased;
     }
-    .wrap {
+
+    .container {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 32px;
+      text-align: center;
+      max-width: 440px;
+      width: 100%;
+      animation: fadeUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
     }
-    .icon {
-      width: 104px;
-      height: 104px;
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .logo-wrap {
+      position: relative;
+      margin-bottom: 24px;
+    }
+
+    .logo-glow {
+      position: absolute;
+      inset: -14px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(88, 101, 242, 0.38) 0%, transparent 70%);
+      filter: blur(16px);
+      pointer-events: none;
+    }
+
+    .logo {
+      position: relative;
+      width: 88px;
+      height: 88px;
       display: block;
-      filter: drop-shadow(0 10px 28px rgba(88, 101, 242, 0.35));
+      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
     }
-    .btns {
-      display: flex;
-      gap: 16px;
+
+    .logo:hover {
+      transform: scale(1.05);
     }
+
+    h1 {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: #ffffff;
+      margin-bottom: 10px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.045);
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 500;
+      margin-bottom: 34px;
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #4ade80;
+      box-shadow: 0 0 8px rgba(74, 222, 128, 0.7);
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      width: 100%;
+    }
+
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      min-width: 148px;
-      height: 50px;
-      padding: 0 26px;
+      gap: 9px;
+      height: 48px;
+      padding: 0 20px;
       border-radius: 12px;
-      border: none;
       text-decoration: none;
-      color: #f2f3f5;
-      font-size: 15.5px;
+      font-size: 14.5px;
       font-weight: 600;
-      background: #5865f2;
-      transition: background 0.15s ease, transform 0.12s ease;
+      letter-spacing: -0.01em;
+      transition: background 0.18s ease, transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s ease;
     }
-    .btn:hover {
-      background: #6875f5;
-      transform: translateY(-2px);
+
+    .btn svg {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+      opacity: 0.92;
     }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #6270f5 0%, #5260eb 100%);
+      color: #ffffff;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.2),
+        0 8px 24px -6px rgba(88, 101, 242, 0.55);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(180deg, #6d7af7 0%, #5b69f0 100%);
+      transform: translateY(-1.5px);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.24),
+        0 12px 28px -6px rgba(88, 101, 242, 0.65);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: #e5e7eb;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(8px);
+    }
+
+    .btn-secondary:hover {
+      background: var(--surface-hover);
+      color: #ffffff;
+      transform: translateY(-1.5px);
+    }
+
     .btn:active {
-      transform: scale(0.98);
+      transform: translateY(0) scale(0.985);
+    }
+
+    .footer {
+      margin-top: 24px;
+      font-size: 12.5px;
+      color: #5e6577;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sep {
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: #3d4354;
+    }
+
+    @media (max-width: 420px) {
+      .actions { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <img class="icon" src="icon.ico" alt="" />
-    <div class="btns">
-      <a class="btn" href="https://github.com/Sals96/discord-phoenix/releases/latest/download/DiscordPhoenixSetup.exe">Download</a>
-      <a class="btn" href="https://github.com/Sals96/discord-phoenix/releases/latest/download/DiscordPhoenix2Setup.exe">Download</a>
+  <main class="container">
+    <div class="logo-wrap">
+      <div class="logo-glow"></div>
+      <img class="logo" src="icon.ico" alt="Discord Phoenix" />
     </div>
-  </div>
+
+    <h1>Discord Phoenix</h1>
+
+    <div class="pill">
+      <span class="dot"></span>
+      <span id="ver">Windows x64</span>
+    </div>
+
+    <div class="actions">
+      <a class="btn btn-primary" href="https://github.com/Sals96/discord-phoenix/releases/latest/download/DiscordPhoenixSetup.exe">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        <span>Download</span>
+      </a>
+      <a class="btn btn-secondary" href="https://github.com/Sals96/discord-phoenix/releases/latest/download/DiscordPhoenix2Setup.exe">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        <span>Download 2</span>
+      </a>
+    </div>
+
+    <div class="footer">
+      <span>Windows 10 / 11</span>
+      <span class="sep"></span>
+      <span>Auto-Update</span>
+    </div>
+  </main>
+
+  <script>
+    fetch('https://api.github.com/repos/Sals96/discord-phoenix/releases/latest')
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (d && d.tag_name) {
+          document.getElementById('ver').textContent = 'Windows x64 · ' + d.tag_name;
+        }
+      })
+      .catch(() => {});
+  </script>
 </body>
 </html>
