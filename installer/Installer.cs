@@ -18,7 +18,7 @@ static class Program {
     const string BASE_URL = "https://github.com/Sals96/discord-phoenix/releases/latest/download";
     const string VERSION_URL = BASE_URL + "/version.json";
     const string DOWNLOAD_URL = BASE_URL + "/discord-phoenix.zip";
-    const string LAUNCHER_VERSION = "5.6";
+    const string LAUNCHER_VERSION = "5.7";
 
 #if INSTANCE2
     const bool IS_SECOND = true;
@@ -173,6 +173,9 @@ static class Program {
             string ver = File.Exists(VersionFile) ? File.ReadAllText(VersionFile).Trim() : "latest";
             string icoPath = Path.Combine(installDir, "app.ico");
             RegisterUninstallEntry(installDir, launcherPath, icoPath, ver);
+            if (IS_SECOND && File.Exists(ExePath)) {
+                InstallerForm.PatchTrayGuidDynamic(ExePath);
+            }
         } catch { }
         try {
             Process.Start(new ProcessStartInfo {
@@ -609,8 +612,11 @@ static class Program {
             }
         }
 
-        static void PatchTrayGuidDynamic(string exePath) {
+        internal static void PatchTrayGuidDynamic(string exePath) {
             byte[] data = File.ReadAllBytes(exePath);
+            bool modified = false;
+
+            // 1. Patch Tray IconGuid (0x80 -> 0x81) so Windows registers a 2nd independent tray icon
             byte[] d1 = new byte[] { 0x80, 0x07, 0xAB, 0x38 };
             byte[] d4 = new byte[] { 0x17, 0x14, 0x31, 0xF0, 0xD2, 0x32, 0xCE, 0xBF };
             for (int i = 0; i <= data.Length - 24; i++) {
@@ -622,11 +628,33 @@ static class Program {
                         }
                         if (ok) {
                             data[i] = 0x81;
-                            File.WriteAllBytes(exePath, data);
-                            return;
+                            modified = true;
+                            goto PatchTooltip;
                         }
                     }
                 }
+            }
+
+        PatchTooltip:
+            // 2. Patch Tray Tooltip ("Discord Phoenix" -> "DiscordPhoenix2", exact 15 bytes)
+            byte[] tipNeedle = System.Text.Encoding.ASCII.GetBytes("Discord Phoenixno tray icon is registered");
+            byte[] tipReplace = System.Text.Encoding.ASCII.GetBytes("DiscordPhoenix2");
+            for (int i = 0; i <= data.Length - tipNeedle.Length; i++) {
+                if (data[i] == tipNeedle[0] && data[i + 1] == tipNeedle[1] && data[i + 15] == tipNeedle[15]) {
+                    bool ok = true;
+                    for (int j = 2; j < tipNeedle.Length; j++) {
+                        if (data[i + j] != tipNeedle[j]) { ok = false; break; }
+                    }
+                    if (ok) {
+                        Array.Copy(tipReplace, 0, data, i, tipReplace.Length);
+                        modified = true;
+                        break;
+                    }
+                }
+            }
+
+            if (modified) {
+                File.WriteAllBytes(exePath, data);
             }
         }
 
