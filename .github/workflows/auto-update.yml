@@ -1,0 +1,76 @@
+name: Auto-Update Discord Phoenix
+
+on:
+  schedule:
+    - cron: '0 */12 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check-and-release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check latest Discord Phoenix version
+        id: check
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $manifest = Invoke-RestMethod -Uri "https://updates.discord.com/distributions/phoenix/manifests/latest?platform=win&arch=x64&channel=development"
+          $latest = ($manifest.full.host_version -join ".")
+          Write-Host "Latest Discord Phoenix version: $latest"
+          $currentTag = ""
+          try {
+            $currentTag = (gh release view --json tagName -q .tagName 2>$null)
+          } catch {}
+          Write-Host "Current GitHub Release tag: $currentTag"
+          $tag = "v$latest"
+          if ($currentTag -eq $tag) {
+            Write-Output "needs_update=false" >> $env:GITHUB_OUTPUT
+          } else {
+            Write-Output "needs_update=true" >> $env:GITHUB_OUTPUT
+            Write-Output "version=$latest" >> $env:GITHUB_OUTPUT
+            Write-Output "tag=$tag" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Setup Node.js 24
+        if: steps.check.outputs.needs_update == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Build patched Discord Phoenix ZIP
+        if: steps.check.outputs.needs_update == 'true'
+        shell: pwsh
+        run: |
+          git clone --depth 1 https://github.com/Vendicated/DiscordPhoenixPatcher.git patcher
+          Set-Location patcher
+          node scripts/patchDesktop.ts --platform win --architecture x64 --output ../discord-phoenix.zip --force
+
+      - name: Build Setup 1 & Setup 2 installers
+        if: steps.check.outputs.needs_update == 'true'
+        shell: pwsh
+        run: |
+          $csc = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          $ico = "docs\icon.ico"
+          & $csc /target:winexe /optimize+ /win32icon:$ico /out:"DiscordPhoenixSetup.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:Microsoft.CSharp.dll "installer\Installer.cs"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          & $csc /target:winexe /optimize+ /define:INSTANCE2 /win32icon:$ico /out:"DiscordPhoenix2Setup.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:Microsoft.CSharp.dll "installer\Installer.cs"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $ver = "${{ steps.check.outputs.version }}"
+          @{ version = $ver; download = "https://github.com/Sals96/discord-phoenix/releases/latest/download/discord-phoenix.zip" } | ConvertTo-Json -Compress | Set-Content -Path "version.json" -Encoding UTF8
+
+      - name: Publish GitHub Release
+        if: steps.check.outputs.needs_update == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ steps.check.outputs.tag }}"
+          $ver = "${{ steps.check.outputs.version }}"
+          gh release create $tag discord-phoenix.zip version.json DiscordPhoenixSetup.exe DiscordPhoenix2Setup.exe --title "Discord Phoenix $ver" --notes "Automated patched Discord Phoenix build $ver (Windows x64)." --latest
