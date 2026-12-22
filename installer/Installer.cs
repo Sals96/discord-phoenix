@@ -64,6 +64,14 @@ static class Program {
     [STAThread]
     static void Main(string[] args) {
         ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls12;
+        if (args.Length >= 2 && string.Equals(args[0], "--screenshot", StringComparison.OrdinalIgnoreCase)) {
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            using (var f = new InstallerForm(false, null, true)) {
+                f.SavePreviewPng(args[1]);
+            }
+            return;
+        }
         bool isLaunchMode = args.Length > 0 && string.Equals(args[0], "--launch", StringComparison.OrdinalIgnoreCase);
 
         if (isLaunchMode && File.Exists(ExePath)) {
@@ -133,16 +141,21 @@ static class Program {
         string detailText = "";
         float progress = 0f;
         bool indeterminate = true;
-        bool closeHover = false;
-        readonly Rectangle closeRect = new Rectangle(276, 12, 28, 28);
 
         readonly bool isUpdate;
         readonly string targetVersion;
+        readonly bool previewMode;
 
-        public InstallerForm(bool isUpdate, string targetVersion) {
+        public InstallerForm(bool isUpdate, string targetVersion, bool previewMode = false) {
             this.isUpdate = isUpdate;
             this.targetVersion = targetVersion;
-            this.statusText = isUpdate ? ("Updating to " + targetVersion + "...") : "Starting setup...";
+            this.previewMode = previewMode;
+            this.statusText = previewMode ? "Downloading..." : (isUpdate ? ("Updating to " + targetVersion + "...") : "Starting setup...");
+            if (previewMode) {
+                this.detailText = "248.4 MB / 713.8 MB · 35%";
+                this.progress = 0.35f;
+                this.indeterminate = false;
+            }
 
             Text = SETUP_TITLE;
             FormBorderStyle = FormBorderStyle.None;
@@ -158,28 +171,26 @@ static class Program {
 
             animTimer = new Timer { Interval = 16 };
             animTimer.Tick += (s, e) => Invalidate();
-            animTimer.Start();
+            if (!previewMode) animTimer.Start();
 
             MouseDown += (s, e) => {
                 if (e.Button == MouseButtons.Left) {
-                    if (closeRect.Contains(e.Location)) {
-                        Close();
-                        return;
-                    }
                     ReleaseCapture();
                     SendMessage(Handle, 0xA1, 0x2, 0);
                 }
             };
-            MouseMove += (s, e) => {
-                bool h = closeRect.Contains(e.Location);
-                if (h != closeHover) {
-                    closeHover = h;
-                    Cursor = h ? Cursors.Hand : Cursors.Default;
-                    Invalidate(closeRect);
-                }
-            };
 
-            Shown += async (s, e) => await RunInstall();
+            if (!previewMode) {
+                Shown += async (s, e) => await RunInstall();
+            }
+        }
+
+        public void SavePreviewPng(string outPath) {
+            CreateControl();
+            using (var bmp = new Bitmap(ClientSize.Width, ClientSize.Height)) {
+                DrawToBitmap(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height));
+                bmp.Save(outPath, System.Drawing.Imaging.ImageFormat.Png);
+            }
         }
 
         protected override void OnHandleCreated(EventArgs e) {
@@ -267,21 +278,7 @@ static class Program {
                 g.DrawPath(pen, borderPath);
             }
 
-            // 3. Subtle close button (top-right)
-            if (closeHover) {
-                using (var cb = new SolidBrush(Color.FromArgb(30, 255, 255, 255)))
-                using (var cp = RoundedRect(closeRect, 7f)) {
-                    g.FillPath(cb, cp);
-                }
-            }
-            using (var xPen = new Pen(closeHover ? Color.White : Color.FromArgb(130, 140, 160), 1.6f)) {
-                xPen.StartCap = LineCap.Round;
-                xPen.EndCap = LineCap.Round;
-                g.DrawLine(xPen, closeRect.X + 9, closeRect.Y + 9, closeRect.Right - 9, closeRect.Bottom - 9);
-                g.DrawLine(xPen, closeRect.Right - 9, closeRect.Y + 9, closeRect.X + 9, closeRect.Bottom - 9);
-            }
-
-            // 4. Animated ASAPs Logo (smooth float + Infinity Flow shimmer sweep)
+            // 3. Animated ASAPs Logo (smooth float + Infinity Flow shimmer sweep)
             float floatY = (float)(Math.Sin(t * 2.4) * 3.5);
             float scale = 0.31f; // ~158x105 px
             float logoW = 512f * scale;
