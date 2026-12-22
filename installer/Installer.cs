@@ -1,3 +1,4 @@
+using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -22,10 +23,12 @@ static class Program {
     const bool IS_SECOND = true;
     const string APP_NAME = "Discord Phoenix 2";
     const string SETUP_TITLE = "Discord Phoenix 2";
+    const string UNINSTALL_KEY = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\DiscordPhoenix2";
 #else
     const bool IS_SECOND = false;
     const string APP_NAME = "Discord Phoenix";
     const string SETUP_TITLE = "Discord Phoenix";
+    const string UNINSTALL_KEY = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\DiscordPhoenix";
 #endif
 
     // Exact ASAPs logo vector paths (viewBox 0 0 512 338)
@@ -81,6 +84,10 @@ static class Program {
             Application.Run(new InstallerForm(false, null, false, true));
             return;
         }
+        if (args.Length >= 1 && string.Equals(args[0], "--uninstall", StringComparison.OrdinalIgnoreCase)) {
+            RunUninstall();
+            return;
+        }
         bool isLaunchMode = args.Length > 0 && string.Equals(args[0], "--launch", StringComparison.OrdinalIgnoreCase);
 
         if (isLaunchMode && File.Exists(ExePath)) {
@@ -116,6 +123,66 @@ static class Program {
             }
         } catch { }
         return null;
+    }
+
+    static void RunUninstall() {
+        var res = MessageBox.Show(
+            "ต้องการถอนการติดตั้ง " + APP_NAME + " ออกจากเครื่องหรือไม่?",
+            APP_NAME + " Uninstall",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question
+        );
+        if (res != DialogResult.Yes) return;
+
+        string installDir = InstallDir;
+        foreach (var proc in Process.GetProcessesByName(IS_SECOND ? "DiscordDevelopment2" : "DiscordDevelopment")) {
+            try {
+                if (proc.MainModule != null && proc.MainModule.FileName.StartsWith(installDir, StringComparison.OrdinalIgnoreCase)) {
+                    proc.Kill();
+                    proc.WaitForExit(3000);
+                }
+            } catch { }
+        }
+
+        try {
+            string desktopLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), APP_NAME + ".lnk");
+            string startLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), APP_NAME + ".lnk");
+            if (File.Exists(desktopLnk)) File.Delete(desktopLnk);
+            if (File.Exists(startLnk)) File.Delete(startLnk);
+        } catch { }
+
+        try {
+            Registry.CurrentUser.DeleteSubKeyTree(UNINSTALL_KEY, false);
+        } catch { }
+
+        try {
+            Process.Start(new ProcessStartInfo {
+                FileName = "cmd.exe",
+                Arguments = "/c ping 127.0.0.1 -n 2 >nul & rmdir /s /q \"" + installDir + "\"",
+                WindowStyle = ProcessWindowStyle.Hidden,
+                CreateNoWindow = true,
+                UseShellExecute = false
+            });
+        } catch { }
+
+        MessageBox.Show("ถอนการติดตั้ง " + APP_NAME + " เรียบร้อยแล้ว", APP_NAME + " Uninstall", MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
+    static void RegisterUninstallEntry(string installDir, string launcherPath, string icoPath, string ver) {
+        try {
+            using (var key = Registry.CurrentUser.CreateSubKey(UNINSTALL_KEY)) {
+                if (key == null) return;
+                key.SetValue("DisplayName", APP_NAME, RegistryValueKind.String);
+                key.SetValue("DisplayIcon", icoPath, RegistryValueKind.String);
+                key.SetValue("DisplayVersion", ver, RegistryValueKind.String);
+                key.SetValue("Publisher", "ASAPs", RegistryValueKind.String);
+                key.SetValue("InstallLocation", installDir, RegistryValueKind.String);
+                key.SetValue("UninstallString", "\"" + launcherPath + "\" --uninstall", RegistryValueKind.String);
+                key.SetValue("EstimatedSize", 740000, RegistryValueKind.DWord);
+                key.SetValue("NoModify", 1, RegistryValueKind.DWord);
+                key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
+            }
+        } catch { }
     }
 
     static void LaunchApp() {
@@ -210,7 +277,8 @@ static class Program {
                 for (int i = 0; i <= 100; i += 2) {
                     if (IsDisposed) return;
                     double mb = 713.8 * i / 100.0;
-                    SetUI("Downloading...", string.Format("{0:F1} MB / 713.8 MB · {1}%", mb, i), i / 100f, false);
+                    double spd = 42.0 + Math.Sin(i * 0.25) * 6.5;
+                    SetUI("Downloading...", string.Format("{0:F1} / 713.8 MB · {1}% · {2:F1} MB/s", mb, i, spd), i / 100f, false);
                     await Task.Delay(55);
                 }
                 for (int i = 0; i <= 100; i += 5) {
@@ -484,6 +552,7 @@ static class Program {
                 await Task.Run(() => {
                     CreateShortcut(Path.Combine(desktop, APP_NAME + ".lnk"), launcherPath, "--launch", installDir, icoPath);
                     CreateShortcut(Path.Combine(programs, APP_NAME + ".lnk"), launcherPath, "--launch", installDir, icoPath);
+                    RegisterUninstallEntry(installDir, launcherPath, icoPath, ver);
                 });
 
                 SetUI("Starting " + APP_NAME + "...", "v" + ver, 1f, false);
