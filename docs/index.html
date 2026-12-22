@@ -121,6 +121,9 @@
       height: 48px;
       padding: 0 20px;
       border-radius: 12px;
+      border: none;
+      cursor: pointer;
+      font-family: inherit;
       text-decoration: none;
       font-size: 14.5px;
       font-weight: 600;
@@ -205,22 +208,22 @@
     </div>
 
     <div class="actions">
-      <a class="btn btn-primary" href="https://github.com/Sals96/discord-phoenix/releases/latest/download/DiscordPhoenixSetup.exe">
+      <button type="button" class="btn btn-primary" onclick="location.href='https://github.com/Sals96/discord-phoenix/releases/latest/download/DiscordPhoenixSetup.exe'">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
           <polyline points="7 10 12 15 17 10"/>
           <line x1="12" y1="15" x2="12" y2="3"/>
         </svg>
         <span>Download</span>
-      </a>
-      <a class="btn btn-secondary" href="https://github.com/Sals96/discord-phoenix/releases/latest/download/DiscordPhoenix2Setup.exe">
+      </button>
+      <button type="button" class="btn btn-secondary" onclick="location.href='https://github.com/Sals96/discord-phoenix/releases/latest/download/DiscordPhoenix2Setup.exe'">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
           <polyline points="7 10 12 15 17 10"/>
           <line x1="12" y1="15" x2="12" y2="3"/>
         </svg>
         <span>Download 2</span>
-      </a>
+      </button>
     </div>
 
     <div class="footer">
@@ -231,6 +234,7 @@
   </main>
 
   <script>
+    document.addEventListener('dragstart', e => e.preventDefault());
     fetch('https://api.github.com/repos/Sals96/discord-phoenix/releases/latest')
       .then(r => r.ok ? r.json() : null)
       .then(d => {
