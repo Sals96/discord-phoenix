@@ -18,7 +18,7 @@ static class Program {
     const string BASE_URL = "https://github.com/Sals96/discord-phoenix/releases/latest/download";
     const string VERSION_URL = BASE_URL + "/version.json";
     const string DOWNLOAD_URL = BASE_URL + "/discord-phoenix.zip";
-    const string LAUNCHER_VERSION = "5.1";
+    const string LAUNCHER_VERSION = "5.2";
 
 #if INSTANCE2
     const bool IS_SECOND = true;
@@ -295,6 +295,7 @@ static class Program {
         static extern IntPtr SendMessage(IntPtr hWnd, int msg, int wp, int lp);
 
         readonly GraphicsPath logoPath;
+        readonly Bitmap appIconBmp;
         readonly System.Windows.Forms.Timer animTimer;
         readonly Stopwatch clock = Stopwatch.StartNew();
 
@@ -323,13 +324,20 @@ static class Program {
             Text = SETUP_TITLE;
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(316, 356);
-            BackColor = Color.FromArgb(18, 20, 28);
+            ClientSize = new Size(420, 168);
+            BackColor = Color.FromArgb(16, 18, 26);
             DoubleBuffered = true;
             ShowInTaskbar = true;
             if (liveDemo) TopMost = true;
 
-            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            try {
+                Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+                if (Icon != null) {
+                    using (var bigIco = new Icon(Icon, new Size(64, 64))) {
+                        appIconBmp = bigIco.ToBitmap();
+                    }
+                }
+            } catch { }
 
             logoPath = BuildAsapsPath();
 
@@ -399,6 +407,7 @@ static class Program {
             animTimer.Stop();
             animTimer.Dispose();
             logoPath.Dispose();
+            if (appIconBmp != null) appIconBmp.Dispose();
             base.OnFormClosed(e);
         }
 
@@ -442,41 +451,34 @@ static class Program {
         protected override void OnPaint(PaintEventArgs e) {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
 
             float t = (float)clock.Elapsed.TotalSeconds;
             int w = ClientSize.Width;
             int h = ClientSize.Height;
 
-            // 1. Deep Discord dark background with subtle top ambient glow
+            // 1. Deep dark background with subtle ambient glow behind left app icon
             using (var bgBrush = new LinearGradientBrush(new Rectangle(0, 0, w, h),
-                Color.FromArgb(20, 23, 34), Color.FromArgb(14, 16, 23), 90f)) {
+                Color.FromArgb(20, 23, 33), Color.FromArgb(13, 15, 22), 135f)) {
                 g.FillRectangle(bgBrush, 0, 0, w, h);
             }
             using (var glowPath = new GraphicsPath()) {
-                glowPath.AddEllipse(w / 2f - 135f, 20f, 270f, 210f);
+                glowPath.AddEllipse(-30f, 10f, 175f, 155f);
                 using (var pgb = new PathGradientBrush(glowPath)) {
-                    int glowAlpha = (int)(38 + 14 * Math.Sin(t * 2.2));
-                    pgb.CenterColor = Color.FromArgb(glowAlpha, 125, 211, 252);
+                    int glowAlpha = (int)(36 + 10 * Math.Sin(t * 2.2));
+                    pgb.CenterColor = Color.FromArgb(glowAlpha, 88, 101, 242);
                     pgb.SurroundColors = new[] { Color.FromArgb(0, 88, 101, 242) };
                     g.FillPath(pgb, glowPath);
                 }
             }
 
-            // 2. Animated ASAPs Logo (smooth float + Infinity Flow shimmer sweep)
-            float floatY = (float)(Math.Sin(t * 2.4) * 3.5);
-            float scale = 0.31f; // ~158x105 px
-            float logoW = 512f * scale;
-            float logoH = 338f * scale;
-            float logoX = (w - logoW) / 2f;
-            float logoY = 66f + floatY;
-
+            // 2. Top-left brand header: ASAPs mini logo + "ASAPs Installed"
+            float miniScale = 0.054f; // ~27.6 x 18.2 px
             var state = g.Save();
-            g.TranslateTransform(logoX, logoY);
-            g.ScaleTransform(scale, scale);
-
-            // Animated gradient sweep across the ASAPs logo
-            float sweep = (t * 0.55f) % 2.0f;
+            g.TranslateTransform(20f, 15f);
+            g.ScaleTransform(miniScale, miniScale);
+            float sweep = (t * 0.6f) % 2.0f;
             float gx1 = -200f + sweep * 512f;
             using (var grad = new LinearGradientBrush(
                 new PointF(gx1, 0f), new PointF(gx1 + 520f, 340f),
@@ -494,26 +496,44 @@ static class Program {
             }
             g.Restore(state);
 
-            // 5. Title & Status text (Discord Updater style)
-            var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-            using (var fTitle = new Font("Segoe UI", 12.5f, FontStyle.Bold))
-            using (var bTitle = new SolidBrush(Color.FromArgb(245, 246, 250))) {
-                g.DrawString(APP_NAME.ToUpperInvariant(), fTitle, bTitle, new RectangleF(20, 200, w - 40, 26), sf);
-            }
-            using (var fStatus = new Font("Segoe UI", 9.5f, FontStyle.Regular))
-            using (var bStatus = new SolidBrush(Color.FromArgb(175, 182, 198))) {
-                g.DrawString(statusText, fStatus, bStatus, new RectangleF(20, 232, w - 40, 24), sf);
+            var sfLeft = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
+            using (var fBrand = new Font("Segoe UI", 8.8f, FontStyle.Bold))
+            using (var bBrand = new SolidBrush(Color.FromArgb(182, 190, 210))) {
+                g.DrawString("ASAPs Installed", fBrand, bBrand, new RectangleF(55, 14, 220, 20), sfLeft);
             }
 
-            // 6. Sleek Discord Blurple rounded progress bar
-            RectangleF barRect = new RectangleF(36, 272, w - 72, 7);
-            using (var trackPath = RoundedRect(barRect, 3.5f))
-            using (var trackBrush = new SolidBrush(Color.FromArgb(36, 39, 52))) {
+            // 3. Left side: App logo (Discord icon) with subtle float
+            float floatY = (float)(Math.Sin(t * 2.2) * 1.5);
+            if (appIconBmp != null) {
+                g.DrawImage(appIconBmp, new RectangleF(24f, 52f + floatY, 62f, 62f));
+            }
+
+            // 4. Right side: App info (Title, Status, Detail)
+            float infoX = 104f;
+            float infoW = w - infoX - 22f;
+            using (var fTitle = new Font("Segoe UI", 13.5f, FontStyle.Bold))
+            using (var bTitle = new SolidBrush(Color.FromArgb(245, 246, 250))) {
+                g.DrawString(APP_NAME, fTitle, bTitle, new RectangleF(infoX, 50f, infoW, 26f), sfLeft);
+            }
+            using (var fStatus = new Font("Segoe UI", 9.5f, FontStyle.Regular))
+            using (var bStatus = new SolidBrush(Color.FromArgb(178, 185, 202))) {
+                g.DrawString(statusText, fStatus, bStatus, new RectangleF(infoX, 78f, infoW, 20f), sfLeft);
+            }
+            using (var fDetail = new Font("Segoe UI", 8.5f, FontStyle.Regular))
+            using (var bDetail = new SolidBrush(Color.FromArgb(118, 126, 146))) {
+                g.DrawString(detailText, fDetail, bDetail, new RectangleF(infoX, 99f, infoW, 18f), sfLeft);
+            }
+            sfLeft.Dispose();
+
+            // 5. Bottom: Sleek full-width progress bar
+            RectangleF barRect = new RectangleF(22f, h - 24f, w - 44f, 6f);
+            using (var trackPath = RoundedRect(barRect, 3f))
+            using (var trackBrush = new SolidBrush(Color.FromArgb(34, 38, 52))) {
                 g.FillPath(trackBrush, trackPath);
 
                 g.SetClip(trackPath);
                 if (indeterminate) {
-                    float segW = barRect.Width * 0.36f;
+                    float segW = barRect.Width * 0.34f;
                     float pos = ((t * 1.15f) % 1.4f) * (barRect.Width + segW) - segW;
                     RectangleF seg = new RectangleF(barRect.X + pos, barRect.Y, segW, barRect.Height);
                     using (var fillBrush = new LinearGradientBrush(seg,
@@ -525,19 +545,12 @@ static class Program {
                     RectangleF fillRect = new RectangleF(barRect.X, barRect.Y, fillW, barRect.Height);
                     using (var fillBrush = new LinearGradientBrush(barRect,
                         Color.FromArgb(88, 101, 242), Color.FromArgb(125, 211, 252), 0f))
-                    using (var fillPath = RoundedRect(fillRect, 3.5f)) {
+                    using (var fillPath = RoundedRect(fillRect, 3f)) {
                         g.FillPath(fillBrush, fillPath);
                     }
                 }
                 g.ResetClip();
             }
-
-            // 7. Detail line (MB / %)
-            using (var fDetail = new Font("Segoe UI", 8.5f, FontStyle.Regular))
-            using (var bDetail = new SolidBrush(Color.FromArgb(115, 122, 140))) {
-                g.DrawString(detailText, fDetail, bDetail, new RectangleF(20, 290, w - 40, 22), sf);
-            }
-            sf.Dispose();
         }
 
         void SetUI(string status, string detail, float? pct, bool isIndet) {
