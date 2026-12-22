@@ -9,6 +9,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -64,12 +65,20 @@ static class Program {
     [STAThread]
     static void Main(string[] args) {
         ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072 | SecurityProtocolType.Tls12;
+        ServicePointManager.DefaultConnectionLimit = 16;
+        ServicePointManager.Expect100Continue = false;
         if (args.Length >= 2 && string.Equals(args[0], "--screenshot", StringComparison.OrdinalIgnoreCase)) {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             using (var f = new InstallerForm(false, null, true)) {
                 f.SavePreviewPng(args[1]);
             }
+            return;
+        }
+        if (args.Length >= 1 && string.Equals(args[0], "--preview", StringComparison.OrdinalIgnoreCase)) {
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            Application.Run(new InstallerForm(false, null, false, true));
             return;
         }
         bool isLaunchMode = args.Length > 0 && string.Equals(args[0], "--launch", StringComparison.OrdinalIgnoreCase);
@@ -134,7 +143,7 @@ static class Program {
         static extern IntPtr SendMessage(IntPtr hWnd, int msg, int wp, int lp);
 
         readonly GraphicsPath logoPath;
-        readonly Timer animTimer;
+        readonly System.Windows.Forms.Timer animTimer;
         readonly Stopwatch clock = Stopwatch.StartNew();
 
         string statusText;
@@ -145,11 +154,13 @@ static class Program {
         readonly bool isUpdate;
         readonly string targetVersion;
         readonly bool previewMode;
+        readonly bool liveDemo;
 
-        public InstallerForm(bool isUpdate, string targetVersion, bool previewMode = false) {
+        public InstallerForm(bool isUpdate, string targetVersion, bool previewMode = false, bool liveDemo = false) {
             this.isUpdate = isUpdate;
             this.targetVersion = targetVersion;
             this.previewMode = previewMode;
+            this.liveDemo = liveDemo;
             this.statusText = previewMode ? "Downloading..." : (isUpdate ? ("Updating to " + targetVersion + "...") : "Starting setup...");
             if (previewMode) {
                 this.detailText = "248.4 MB / 713.8 MB · 35%";
@@ -164,14 +175,19 @@ static class Program {
             BackColor = Color.FromArgb(18, 20, 28);
             DoubleBuffered = true;
             ShowInTaskbar = true;
+            if (liveDemo) TopMost = true;
 
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
             logoPath = BuildAsapsPath();
 
-            animTimer = new Timer { Interval = 16 };
+            animTimer = new System.Windows.Forms.Timer { Interval = 16 };
             animTimer.Tick += (s, e) => Invalidate();
             if (!previewMode) animTimer.Start();
+
+            KeyPreview = true;
+            KeyDown += (s, e) => { if (liveDemo && e.KeyCode == Keys.Escape) Close(); };
+            DoubleClick += (s, e) => { if (liveDemo) Close(); };
 
             MouseDown += (s, e) => {
                 if (e.Button == MouseButtons.Left) {
@@ -180,8 +196,30 @@ static class Program {
                 }
             };
 
-            if (!previewMode) {
+            if (liveDemo) {
+                Shown += async (s, e) => await RunLiveDemo();
+            } else if (!previewMode) {
                 Shown += async (s, e) => await RunInstall();
+            }
+        }
+
+        async Task RunLiveDemo() {
+            while (!IsDisposed) {
+                SetUI("Checking latest version...", "Press Esc or double-click to close", 0f, true);
+                await Task.Delay(1800);
+                for (int i = 0; i <= 100; i += 2) {
+                    if (IsDisposed) return;
+                    double mb = 713.8 * i / 100.0;
+                    SetUI("Downloading...", string.Format("{0:F1} MB / 713.8 MB · {1}%", mb, i), i / 100f, false);
+                    await Task.Delay(55);
+                }
+                for (int i = 0; i <= 100; i += 5) {
+                    if (IsDisposed) return;
+                    SetUI("Installing...", string.Format("{0}/120 · {1}%", (i * 120) / 100, i), i / 100f, false);
+                    await Task.Delay(65);
+                }
+                SetUI("Starting Discord Phoenix...", "v2.0.102043", 1f, false);
+                await Task.Delay(1800);
             }
         }
 
@@ -465,8 +503,111 @@ static class Program {
         }
 
         void DownloadFile(string url, string dest) {
+            // 1. Resolve final CDN URL & file size (supports HTTP Range)
+            string finalUrl = url;
+            long total = -1;
+            bool supportsRanges = false;
+            try {
+                var head = (HttpWebRequest)WebRequest.Create(url);
+                head.Method = "HEAD";
+                head.UserAgent = "DiscordPhoenixSetup/5.0";
+                head.Timeout = 20000;
+                head.AllowAutoRedirect = true;
+                using (var resp = (HttpWebResponse)head.GetResponse()) {
+                    finalUrl = resp.ResponseUri.AbsoluteUri;
+                    total = resp.ContentLength;
+                    string ar = resp.Headers["Accept-Ranges"];
+                    supportsRanges = total > 4 * 1024 * 1024 && !string.Equals(ar, "none", StringComparison.OrdinalIgnoreCase);
+                }
+            } catch {
+                supportsRanges = false;
+            }
+
+            if (!supportsRanges || total <= 0) {
+                DownloadSingleStream(finalUrl, dest);
+                return;
+            }
+
+            // 2. Pre-allocate destination file & split into 8 parallel range chunks (IDM-style)
+            const int THREADS = 8;
+            using (var fs = new FileStream(dest, FileMode.Create, FileAccess.Write, FileShare.ReadWrite)) {
+                fs.SetLength(total);
+            }
+
+            long downloaded = 0;
+            var swTotal = Stopwatch.StartNew();
+            var lastUiTick = Stopwatch.StartNew();
+            object uiLock = new object();
+            double totalMb = total / (1024.0 * 1024.0);
+
+            long chunkSize = total / THREADS;
+            var tasks = new Task[THREADS];
+
+            for (int tIdx = 0; tIdx < THREADS; tIdx++) {
+                long start = tIdx * chunkSize;
+                long end = (tIdx == THREADS - 1) ? (total - 1) : (start + chunkSize - 1);
+                tasks[tIdx] = Task.Run(() => {
+                    long cursor = start;
+                    int attempts = 0;
+                    byte[] buf = new byte[262144];
+                    while (cursor <= end) {
+                        try {
+                            var req = (HttpWebRequest)WebRequest.Create(finalUrl);
+                            req.UserAgent = "DiscordPhoenixSetup/5.0";
+                            req.Timeout = 30000;
+                            req.ReadWriteTimeout = 60000;
+                            req.AllowAutoRedirect = true;
+                            req.AddRange(cursor, end);
+
+                            using (var resp = (HttpWebResponse)req.GetResponse())
+                            using (var stream = resp.GetResponseStream())
+                            using (var fs = new FileStream(dest, FileMode.Open, FileAccess.Write, FileShare.ReadWrite, 262144)) {
+                                fs.Seek(cursor, SeekOrigin.Begin);
+                                int n;
+                                while ((n = stream.Read(buf, 0, buf.Length)) > 0) {
+                                    long remain = end - cursor + 1;
+                                    int toWrite = n > remain ? (int)remain : n;
+                                    fs.Write(buf, 0, toWrite);
+                                    cursor += toWrite;
+                                    long curTotal = Interlocked.Add(ref downloaded, toWrite);
+
+                                    bool shouldUpdate = false;
+                                    lock (uiLock) {
+                                        if (lastUiTick.ElapsedMilliseconds >= 120 || curTotal >= total) {
+                                            lastUiTick.Restart();
+                                            shouldUpdate = true;
+                                        }
+                                    }
+                                    if (shouldUpdate) {
+                                        double mb = curTotal / (1024.0 * 1024.0);
+                                        double secs = Math.Max(0.1, swTotal.Elapsed.TotalSeconds);
+                                        double speed = mb / secs;
+                                        float p = (float)curTotal / total;
+                                        int pct = (int)(p * 100f);
+                                        SetUI(null, string.Format("{0:F1} / {1:F1} MB · {2}% · {3:F1} MB/s", mb, totalMb, pct, speed), p, false);
+                                    }
+                                    if (cursor > end) break;
+                                }
+                            }
+                        } catch {
+                            attempts++;
+                            if (attempts >= 4) throw;
+                            Thread.Sleep(500 * attempts);
+                        }
+                    }
+                });
+            }
+
+            try {
+                Task.WaitAll(tasks);
+            } catch (AggregateException ae) {
+                throw ae.Flatten().InnerException ?? ae;
+            }
+        }
+
+        void DownloadSingleStream(string url, string dest) {
             var req = (HttpWebRequest)WebRequest.Create(url);
-            req.UserAgent = "DiscordPhoenixSetup/4.0";
+            req.UserAgent = "DiscordPhoenixSetup/5.0";
             req.Timeout = 30000;
             req.ReadWriteTimeout = 60000;
             req.AllowAutoRedirect = true;
@@ -477,6 +618,7 @@ static class Program {
                 byte[] buf = new byte[262144];
                 long readTotal = 0;
                 int n;
+                var swTotal = Stopwatch.StartNew();
                 var sw = Stopwatch.StartNew();
                 while ((n = stream.Read(buf, 0, buf.Length)) > 0) {
                     fs.Write(buf, 0, n);
@@ -484,13 +626,14 @@ static class Program {
                     if (sw.ElapsedMilliseconds >= 120 || readTotal == total) {
                         sw.Restart();
                         double mb = readTotal / (1024.0 * 1024.0);
+                        double speed = mb / Math.Max(0.1, swTotal.Elapsed.TotalSeconds);
                         if (total > 0) {
                             double totalMb = total / (1024.0 * 1024.0);
                             float p = (float)readTotal / total;
                             int pct = (int)(p * 100f);
-                            SetUI(null, string.Format("{0:F1} MB / {1:F1} MB · {2}%", mb, totalMb, pct), p, false);
+                            SetUI(null, string.Format("{0:F1} / {1:F1} MB · {2}% · {3:F1} MB/s", mb, totalMb, pct, speed), p, false);
                         } else {
-                            SetUI(null, string.Format("{0:F1} MB", mb), null, true);
+                            SetUI(null, string.Format("{0:F1} MB · {1:F1} MB/s", mb, speed), null, true);
                         }
                     }
                 }
