@@ -18,7 +18,7 @@ static class Program {
     const string BASE_URL = "https://github.com/Sals96/discord-phoenix/releases/latest/download";
     const string VERSION_URL = BASE_URL + "/version.json";
     const string DOWNLOAD_URL = BASE_URL + "/discord-phoenix.zip";
-    const string LAUNCHER_VERSION = "5.3";
+    const string LAUNCHER_VERSION = "5.4";
 
 #if INSTANCE2
     const bool IS_SECOND = true;
@@ -394,9 +394,11 @@ static class Program {
 
         protected override void OnHandleCreated(EventArgs e) {
             base.OnHandleCreated(e);
-            // Windows 11 native rounded corners + drop shadow
+            // Windows 11 native rounded corners + disable system 1px border
             int pref = 2; // DWMWCP_ROUND
+            int noBorder = unchecked((int)0xFFFFFFFE); // DWMWA_COLOR_NONE
             try { DwmSetWindowAttribute(Handle, 33, ref pref, sizeof(int)); } catch { }
+            try { DwmSetWindowAttribute(Handle, 34, ref noBorder, sizeof(int)); } catch { }
             // Fallback rounded region for Windows 10
             using (var rgnPath = RoundedRect(new RectangleF(0, 0, Width, Height), 12f)) {
                 Region = new Region(rgnPath);
@@ -525,31 +527,28 @@ static class Program {
             }
             sfLeft.Dispose();
 
-            // 5. Bottom: Sleek full-width progress bar
-            RectangleF barRect = new RectangleF(14f, h - 16f, w - 28f, 4.5f);
-            using (var trackPath = RoundedRect(barRect, 2.25f))
-            using (var trackBrush = new SolidBrush(Color.FromArgb(34, 38, 52))) {
-                g.FillPath(trackBrush, trackPath);
-
-                g.SetClip(trackPath);
-                if (indeterminate) {
-                    float segW = barRect.Width * 0.34f;
-                    float pos = ((t * 1.15f) % 1.4f) * (barRect.Width + segW) - segW;
-                    RectangleF seg = new RectangleF(barRect.X + pos, barRect.Y, segW, barRect.Height);
-                    using (var fillBrush = new LinearGradientBrush(seg,
-                        Color.FromArgb(88, 101, 242), Color.FromArgb(125, 211, 252), 0f)) {
-                        g.FillRectangle(fillBrush, seg);
-                    }
-                } else {
-                    float fillW = Math.Max(4.5f, barRect.Width * Math.Max(0f, Math.Min(1f, progress)));
-                    RectangleF fillRect = new RectangleF(barRect.X, barRect.Y, fillW, barRect.Height);
+            // 5. Bottom: Edge-to-edge full-bleed progress bar flush along the bottom edge
+            RectangleF barRect = new RectangleF(0f, h - 4f, w, 4f);
+            using (var trackBrush = new SolidBrush(Color.FromArgb(30, 34, 48))) {
+                g.FillRectangle(trackBrush, barRect);
+            }
+            if (indeterminate) {
+                float segW = barRect.Width * 0.34f;
+                float pos = ((t * 1.15f) % 1.4f) * (barRect.Width + segW) - segW;
+                RectangleF seg = new RectangleF(pos, barRect.Y, segW, barRect.Height);
+                using (var fillBrush = new LinearGradientBrush(seg,
+                    Color.FromArgb(88, 101, 242), Color.FromArgb(125, 211, 252), 0f)) {
+                    g.FillRectangle(fillBrush, seg);
+                }
+            } else {
+                float fillW = barRect.Width * Math.Max(0f, Math.Min(1f, progress));
+                if (fillW > 0.5f) {
+                    RectangleF fillRect = new RectangleF(0f, barRect.Y, fillW, barRect.Height);
                     using (var fillBrush = new LinearGradientBrush(barRect,
-                        Color.FromArgb(88, 101, 242), Color.FromArgb(125, 211, 252), 0f))
-                    using (var fillPath = RoundedRect(fillRect, 2.25f)) {
-                        g.FillPath(fillBrush, fillPath);
+                        Color.FromArgb(88, 101, 242), Color.FromArgb(125, 211, 252), 0f)) {
+                        g.FillRectangle(fillBrush, fillRect);
                     }
                 }
-                g.ResetClip();
             }
         }
 
