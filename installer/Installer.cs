@@ -272,13 +272,7 @@ static class Program {
                 }
             }
 
-            // 2. Subtle 1px outer frame
-            using (var borderPath = RoundedRect(new RectangleF(0.5f, 0.5f, w - 1f, h - 1f), 15.5f))
-            using (var pen = new Pen(Color.FromArgb(28, 255, 255, 255), 1f)) {
-                g.DrawPath(pen, borderPath);
-            }
-
-            // 3. Animated ASAPs Logo (smooth float + Infinity Flow shimmer sweep)
+            // 2. Animated ASAPs Logo (smooth float + Infinity Flow shimmer sweep)
             float floatY = (float)(Math.Sin(t * 2.4) * 3.5);
             float scale = 0.31f; // ~158x105 px
             float logoW = 512f * scale;
