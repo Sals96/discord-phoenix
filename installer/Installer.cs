@@ -18,7 +18,7 @@ static class Program {
     const string BASE_URL = "https://github.com/Sals96/discord-phoenix/releases/latest/download";
     const string VERSION_URL = BASE_URL + "/version.json";
     const string DOWNLOAD_URL = BASE_URL + "/discord-phoenix.zip";
-    const string LAUNCHER_VERSION = "5.2";
+    const string LAUNCHER_VERSION = "5.3";
 
 #if INSTANCE2
     const bool IS_SECOND = true;
@@ -324,7 +324,7 @@ static class Program {
             Text = SETUP_TITLE;
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(420, 168);
+            ClientSize = new Size(320, 116);
             BackColor = Color.FromArgb(16, 18, 26);
             DoubleBuffered = true;
             ShowInTaskbar = true;
@@ -398,7 +398,7 @@ static class Program {
             int pref = 2; // DWMWCP_ROUND
             try { DwmSetWindowAttribute(Handle, 33, ref pref, sizeof(int)); } catch { }
             // Fallback rounded region for Windows 10
-            using (var rgnPath = RoundedRect(new RectangleF(0, 0, Width, Height), 16f)) {
+            using (var rgnPath = RoundedRect(new RectangleF(0, 0, Width, Height), 12f)) {
                 Region = new Region(rgnPath);
             }
         }
@@ -464,7 +464,7 @@ static class Program {
                 g.FillRectangle(bgBrush, 0, 0, w, h);
             }
             using (var glowPath = new GraphicsPath()) {
-                glowPath.AddEllipse(-30f, 10f, 175f, 155f);
+                glowPath.AddEllipse(-24f, 6f, 128f, 110f);
                 using (var pgb = new PathGradientBrush(glowPath)) {
                     int glowAlpha = (int)(36 + 10 * Math.Sin(t * 2.2));
                     pgb.CenterColor = Color.FromArgb(glowAlpha, 88, 101, 242);
@@ -474,9 +474,9 @@ static class Program {
             }
 
             // 2. Top-left brand header: ASAPs mini logo + "ASAPs Installed"
-            float miniScale = 0.054f; // ~27.6 x 18.2 px
+            float miniScale = 0.038f; // ~19.5 x 12.8 px
             var state = g.Save();
-            g.TranslateTransform(20f, 15f);
+            g.TranslateTransform(14f, 11f);
             g.ScaleTransform(miniScale, miniScale);
             float sweep = (t * 0.6f) % 2.0f;
             float gx1 = -200f + sweep * 512f;
@@ -497,37 +497,37 @@ static class Program {
             g.Restore(state);
 
             var sfLeft = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
-            using (var fBrand = new Font("Segoe UI", 8.8f, FontStyle.Bold))
+            using (var fBrand = new Font("Segoe UI", 7.8f, FontStyle.Bold))
             using (var bBrand = new SolidBrush(Color.FromArgb(182, 190, 210))) {
-                g.DrawString("ASAPs Installed", fBrand, bBrand, new RectangleF(55, 14, 220, 20), sfLeft);
+                g.DrawString("ASAPs Installed", fBrand, bBrand, new RectangleF(39f, 9f, 180f, 16f), sfLeft);
             }
 
             // 3. Left side: App logo (Discord icon) with subtle float
-            float floatY = (float)(Math.Sin(t * 2.2) * 1.5);
+            float floatY = (float)(Math.Sin(t * 2.2) * 1.0);
             if (appIconBmp != null) {
-                g.DrawImage(appIconBmp, new RectangleF(24f, 52f + floatY, 62f, 62f));
+                g.DrawImage(appIconBmp, new RectangleF(16f, 36f + floatY, 44f, 44f));
             }
 
             // 4. Right side: App info (Title, Status, Detail)
-            float infoX = 104f;
-            float infoW = w - infoX - 22f;
-            using (var fTitle = new Font("Segoe UI", 13.5f, FontStyle.Bold))
+            float infoX = 72f;
+            float infoW = w - infoX - 14f;
+            using (var fTitle = new Font("Segoe UI", 11f, FontStyle.Bold))
             using (var bTitle = new SolidBrush(Color.FromArgb(245, 246, 250))) {
-                g.DrawString(APP_NAME, fTitle, bTitle, new RectangleF(infoX, 50f, infoW, 26f), sfLeft);
+                g.DrawString(APP_NAME, fTitle, bTitle, new RectangleF(infoX, 34f, infoW, 20f), sfLeft);
             }
-            using (var fStatus = new Font("Segoe UI", 9.5f, FontStyle.Regular))
+            using (var fStatus = new Font("Segoe UI", 8.2f, FontStyle.Regular))
             using (var bStatus = new SolidBrush(Color.FromArgb(178, 185, 202))) {
-                g.DrawString(statusText, fStatus, bStatus, new RectangleF(infoX, 78f, infoW, 20f), sfLeft);
+                g.DrawString(statusText, fStatus, bStatus, new RectangleF(infoX, 55f, infoW, 15f), sfLeft);
             }
-            using (var fDetail = new Font("Segoe UI", 8.5f, FontStyle.Regular))
+            using (var fDetail = new Font("Segoe UI", 7.5f, FontStyle.Regular))
             using (var bDetail = new SolidBrush(Color.FromArgb(118, 126, 146))) {
-                g.DrawString(detailText, fDetail, bDetail, new RectangleF(infoX, 99f, infoW, 18f), sfLeft);
+                g.DrawString(detailText, fDetail, bDetail, new RectangleF(infoX, 70f, infoW, 14f), sfLeft);
             }
             sfLeft.Dispose();
 
             // 5. Bottom: Sleek full-width progress bar
-            RectangleF barRect = new RectangleF(22f, h - 24f, w - 44f, 6f);
-            using (var trackPath = RoundedRect(barRect, 3f))
+            RectangleF barRect = new RectangleF(14f, h - 16f, w - 28f, 4.5f);
+            using (var trackPath = RoundedRect(barRect, 2.25f))
             using (var trackBrush = new SolidBrush(Color.FromArgb(34, 38, 52))) {
                 g.FillPath(trackBrush, trackPath);
 
@@ -541,11 +541,11 @@ static class Program {
                         g.FillRectangle(fillBrush, seg);
                     }
                 } else {
-                    float fillW = Math.Max(6f, barRect.Width * Math.Max(0f, Math.Min(1f, progress)));
+                    float fillW = Math.Max(4.5f, barRect.Width * Math.Max(0f, Math.Min(1f, progress)));
                     RectangleF fillRect = new RectangleF(barRect.X, barRect.Y, fillW, barRect.Height);
                     using (var fillBrush = new LinearGradientBrush(barRect,
                         Color.FromArgb(88, 101, 242), Color.FromArgb(125, 211, 252), 0f))
-                    using (var fillPath = RoundedRect(fillRect, 3f)) {
+                    using (var fillPath = RoundedRect(fillRect, 2.25f)) {
                         g.FillPath(fillBrush, fillPath);
                     }
                 }
