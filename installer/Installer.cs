@@ -18,7 +18,7 @@ static class Program {
     const string BASE_URL = "https://github.com/Sals96/discord-phoenix/releases/latest/download";
     const string VERSION_URL = BASE_URL + "/version.json";
     const string DOWNLOAD_URL = BASE_URL + "/discord-phoenix.zip";
-    const string LAUNCHER_VERSION = "5.4";
+    const string LAUNCHER_VERSION = "5.5";
 
 #if INSTANCE2
     const bool IS_SECOND = true;
@@ -466,7 +466,7 @@ static class Program {
                 g.FillRectangle(bgBrush, 0, 0, w, h);
             }
             using (var glowPath = new GraphicsPath()) {
-                glowPath.AddEllipse(-24f, 6f, 128f, 110f);
+                glowPath.AddEllipse(-20f, 12f, 128f, 112f);
                 using (var pgb = new PathGradientBrush(glowPath)) {
                     int glowAlpha = (int)(36 + 10 * Math.Sin(t * 2.2));
                     pgb.CenterColor = Color.FromArgb(glowAlpha, 88, 101, 242);
@@ -476,7 +476,7 @@ static class Program {
             }
 
             // 2. Top-left brand header: ASAPs mini logo + "ASAPs Installed"
-            float miniScale = 0.038f; // ~19.5 x 12.8 px
+            float miniScale = 0.036f; // ~18.4 x 12.2 px
             var state = g.Save();
             g.TranslateTransform(14f, 11f);
             g.ScaleTransform(miniScale, miniScale);
@@ -499,31 +499,31 @@ static class Program {
             g.Restore(state);
 
             var sfLeft = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
-            using (var fBrand = new Font("Segoe UI", 7.8f, FontStyle.Bold))
-            using (var bBrand = new SolidBrush(Color.FromArgb(182, 190, 210))) {
-                g.DrawString("ASAPs Installed", fBrand, bBrand, new RectangleF(39f, 9f, 180f, 16f), sfLeft);
+            using (var fBrand = new Font("Segoe UI", 7.6f, FontStyle.Bold))
+            using (var bBrand = new SolidBrush(Color.FromArgb(172, 180, 200))) {
+                g.DrawString("ASAPs Installed", fBrand, bBrand, new RectangleF(38f, 9f, 180f, 16f), sfLeft);
             }
 
-            // 3. Left side: App logo (Discord icon) with subtle float
+            // 3. Left side: App logo (52x52, vertically centered in content zone y=28..108)
             float floatY = (float)(Math.Sin(t * 2.2) * 1.0);
             if (appIconBmp != null) {
-                g.DrawImage(appIconBmp, new RectangleF(16f, 36f + floatY, 44f, 44f));
+                g.DrawImage(appIconBmp, new RectangleF(18f, 42f + floatY, 52f, 52f));
             }
 
-            // 4. Right side: App info (Title, Status, Detail)
-            float infoX = 72f;
-            float infoW = w - infoX - 14f;
-            using (var fTitle = new Font("Segoe UI", 11f, FontStyle.Bold))
+            // 4. Right side: App info (52px tall stack matched 1:1 with the 52x52 icon)
+            float infoX = 82f;
+            float infoW = w - infoX - 16f;
+            using (var fTitle = new Font("Segoe UI", 11.2f, FontStyle.Bold))
             using (var bTitle = new SolidBrush(Color.FromArgb(245, 246, 250))) {
-                g.DrawString(APP_NAME, fTitle, bTitle, new RectangleF(infoX, 34f, infoW, 20f), sfLeft);
+                g.DrawString(APP_NAME, fTitle, bTitle, new RectangleF(infoX, 40f, infoW, 21f), sfLeft);
             }
-            using (var fStatus = new Font("Segoe UI", 8.2f, FontStyle.Regular))
-            using (var bStatus = new SolidBrush(Color.FromArgb(178, 185, 202))) {
-                g.DrawString(statusText, fStatus, bStatus, new RectangleF(infoX, 55f, infoW, 15f), sfLeft);
+            using (var fStatus = new Font("Segoe UI", 8.5f, FontStyle.Regular))
+            using (var bStatus = new SolidBrush(Color.FromArgb(182, 190, 208))) {
+                g.DrawString(statusText, fStatus, bStatus, new RectangleF(infoX, 62f, infoW, 16f), sfLeft);
             }
-            using (var fDetail = new Font("Segoe UI", 7.5f, FontStyle.Regular))
-            using (var bDetail = new SolidBrush(Color.FromArgb(118, 126, 146))) {
-                g.DrawString(detailText, fDetail, bDetail, new RectangleF(infoX, 70f, infoW, 14f), sfLeft);
+            using (var fDetail = new Font("Segoe UI", 7.6f, FontStyle.Regular))
+            using (var bDetail = new SolidBrush(Color.FromArgb(124, 132, 154))) {
+                g.DrawString(detailText, fDetail, bDetail, new RectangleF(infoX, 78f, infoW, 15f), sfLeft);
             }
             sfLeft.Dispose();
 
